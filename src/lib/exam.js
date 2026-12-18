@@ -95,18 +95,119 @@ function fromRows(rows, match) {
   return { slots, header: hi >= 0 }
 }
 
+// ===== Lịch thi Excel của Khoa (mẫu KT-1-01 / SapXep) =====
+// - Cột ngày tách 2 cột con "Sáng" | "Chiều" → buổi thi; giờ lấy từ dòng "Buổi sáng: 07g00; Buổi chiều: 13g30"
+// - Cột cán bộ chỉ ghi tên gọi ("Trung, Nhân") → đổi ra họ tên đầy đủ (khoa không trùng tên)
+// - Ô "Phòng Khảo thí…": phòng khảo thí tự phân → bỏ qua; nếu ghi phân cho Khoa CNTT → giao cho giáo vụ khoa
+const nn = (x) => normalize(String(x ?? '')).replace(/[^a-z0-9 ]+/g, ' ').replace(/\s+/g, ' ').trim()
+export function buildShortMatcher(profiles) {
+  const words = profiles.map((p) => ({ id: p.id, w: nn(p.full_name).split(' ').filter((x) => !/^(pgs|gs|ts|ths|cn|ks|gv)$/.test(x)) }))
+  const full = buildMatcher(profiles)
+  return (token) => {
+    const t = nn(token).split(' ').filter((x) => !/^(thay|co|cn|ths|ts|pgs|gv)$/.test(x))
+    if (!t.length) return null
+    const ids = full(token); if (ids.length === 1) return ids[0]
+    const hit = words.filter((p) => t.length <= p.w.length && t.every((x, i) => p.w[p.w.length - t.length + i] === x))
+    return hit.length === 1 ? hit[0].id : null
+  }
+}
+const ROLE_COLS = [
+  { re: /coi thi.*ch[aấ]m thi|ch[aấ]m thi.*coi thi/i, role: 'Coi thi, chấm thi' },
+  { re: /^(?!.*s[oố] ).*(coi thi|cbct|gi[aá]m th[iị])/i, role: 'Coi thi' },
+  { re: /^(?!.*(th[oờ]i gian|b[aắ]t đ[aầ]u)).*ch[aấ]m thi/i, role: 'Chấm thi' },
+  { re: /gi[oớ]i thi[eệ]u đ[eề]|ra đ[eề]/i, role: 'Ra đề' },
+  { re: /ph[aả]n bi[eệ]n đ[eề]/i, role: 'Phản biện đề' },
+]
+const addDays = (iso, n) => { const d = new Date(iso + 'T00:00:00'); d.setDate(d.getDate() + n); return d.toISOString().slice(0, 10) }
+
+function examSheet(rows, profiles, opts) {
+  const match = buildShortMatcher(profiles)
+  const text = rows.slice(0, 60).map((r) => r.join(' ')).join('\n')
+  const am = text.match(/s[aá]ng\s*:?\s*(\d{1,2})\s*[gh:]\s*(\d{2})?/i), pm = text.match(/chi[eề]u\s*:?\s*(\d{1,2})\s*[gh:]\s*(\d{2})?/i)
+  const T = { sang: am ? `${am[1].padStart(2, '0')}:${am[2] || '00'}` : '07:00', chieu: pm ? `${pm[1].padStart(2, '0')}:${pm[2] || '00'}` : '13:30' }
+  const deWeeks = text.match(/tr[uư][oớ]c ng[aà]y thi\s*0?(\d+)\s*tu[aầ]n/i)
+  const deDays = deWeeks ? +deWeeks[1] * 7 : 14
+  let hi = -1
+  for (let i = 0; i < Math.min(rows.length, 30); i++) {
+    const r = rows[i].map((c) => String(c ?? ''))
+    if (r.filter((c) => /m[oô]n|h[oọ]c ph[aầ]n/i.test(c)).length && r.some((c) => /ng[aà]y/i.test(c)) && r.some((c) => ROLE_COLS.some((x) => x.re.test(c)))) { hi = i; break }
+  }
+  if (hi < 0) return null
+  const H = rows[hi].map((c) => String(c ?? '').replace(/\s+/g, ' ').trim())
+  const sub = (rows[hi + 1] || []).map((c) => String(c ?? '').trim())
+  const subRow = sub.some((c) => /^s[aá]ng$|^chi[eề]u$/i.test(c))
+  const col = (re) => H.findIndex((c) => re.test(c))
+  const cSubj = col(/m[oô]n|h[oọ]c ph[aầ]n/i), cCls = col(/^l[oớ]p/i), cRoom = col(/ph[oò]ng thi|^ph[oò]ng$/i), cDur = col(/th[oờ]i gian( l[aà]m b[aà]i)?|ph[uú]t/i)
+  const cGrade = col(/b[aắ]t đ[aầ]u ch[aấ]m/i)
+  const dateCols = []
+  H.forEach((c, j) => { if (/ng[aà]y thi|bu[oổ]i/i.test(c) || (subRow && /^s[aá]ng$|^chi[eề]u$/i.test(sub[j]) && !c && dateCols.length)) dateCols.push(j) })
+  if (subRow) for (let j = 0; j < sub.length; j++) if (/^s[aá]ng$|^chi[eề]u$/i.test(sub[j]) && !dateCols.includes(j)) dateCols.push(j)
+  const roleCols = []
+  H.forEach((c, j) => { if (j === cGrade) return; const r = ROLE_COLS.find((x) => x.re.test(c)); if (r) roleCols.push({ j, role: r.role }) })
+  const today = new Date().toISOString().slice(0, 10)
+  const out = []
+  const info = { khaothi: 0, past: 0, giaovu: 0 }
+  const tl = rows.slice(0, 15).map((r) => r.filter(Boolean).join(' ').trim()).find((l) => /^l[iị]ch (thi|coi|ch[aấ]m)/i.test(l))
+  if (tl) info.title = tl
+  const gv = profiles.filter((p) => p.is_academic_affairs).map((p) => p.id)
+  for (let i = hi + (subRow ? 2 : 1); i < rows.length; i++) {
+    const r = rows[i].map((c) => String(c ?? '').trim())
+    const subject = cSubj >= 0 ? r[cSubj] : ''
+    if (!subject) continue
+    let date = '', time = ''
+    for (const j of dateCols) {
+      const d = parseDate(r[j]); if (!d) continue
+      date = d
+      const s = subRow ? sub[j] : r[j]
+      time = /chi[eề]u/i.test(s) ? T.chieu : /s[aá]ng/i.test(s) ? T.sang : (parseTime(r[j]) || T.sang)
+      break
+    }
+    if (!date) continue
+    const base = { subject, cls: cCls >= 0 ? r[cCls] : '', room: cRoom >= 0 ? r[cRoom] : '', duration: cDur >= 0 ? parseInt(r[cDur], 10) || 0 : 0 }
+    const byRole = {}
+    for (const { j, role } of roleCols) {
+      const cell = r[j]
+      if (!cell || /^x+$/i.test(cell)) continue
+      if (/kh[aả]o th[ií]/i.test(cell)) {
+        if (/cntt|c[oô]ng ngh[eệ] th[oô]ng tin|khoa/i.test(cell.replace(/ph[oò]ng kh[aả]o th[ií]/i, ''))) { (byRole[role] ||= { people: [], unmatched: [] }).people.push(...gv); info.giaovu++ }
+        else info.khaothi++
+        continue
+      }
+      const e = (byRole[role] ||= { people: [], unmatched: [] })
+      for (const tok of cell.split(/[,;/+\n]|\s-\s|\svà\s/i).map((x) => x.trim()).filter(Boolean)) {
+        const id = match(tok); if (id) e.people.push(id); else e.unmatched.push(tok)
+      }
+    }
+    for (const [role, e] of Object.entries(byRole)) {
+      let d = date, t = time
+      if (role === 'Chấm thi') { const g = parseDate(r[cGrade]); d = g && g >= date ? g : date; t = '' }
+      if (role === 'Ra đề' || role === 'Phản biện đề') { d = addDays(date, -deDays); t = '' }
+      if (d < today) { info.past++; continue }
+      out.push({ key: Math.random(), role, ...base, date: d, time: t, examDate: date, people: [...new Set(e.people)], unmatched: e.unmatched, raw: r.filter(Boolean).join(' | ').slice(0, 200) })
+    }
+  }
+  return { slots: out, info }
+}
+
 export async function parseExamFile(file, profiles, pdfRows) {
   const match = buildMatcher(profiles)
   if (/\.(xlsx|xls|csv)$/i.test(file.name)) {
     const XLSX = await import('xlsx')
     const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true })
-    let best = { slots: [] }
+    const all = [], info = { khaothi: 0, past: 0, giaovu: 0 }
+    let fallback = []
     for (const name of wb.SheetNames) {
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, dateNF: 'dd/mm/yyyy', defval: '' })
-      const res = fromRows(rows, match)
-      if (res.slots.length > best.slots.length) best = res
+      const res = examSheet(rows, profiles)
+      if (res) { all.push(...res.slots); ['khaothi', 'past', 'giaovu'].forEach((k) => { info[k] += res.info[k] }); if (res.info.title && !info.title) info.title = res.info.title }
+      else { const f = fromRows(rows, match).slots; if (f.length > fallback.length) fallback = f }
     }
-    return best.slots
+    // gộp trùng giữa các sheet (cùng việc, cùng ngày, cùng lớp, cùng người)
+    const seen = new Set()
+    const slots = (all.length ? all : fallback).filter((s) => { const k = [s.role, s.date, s.subject, s.cls, s.people.join()].join('|'); if (seen.has(k)) return false; seen.add(k); return true })
+    slots.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
+    slots.info = info
+    return slots
   }
   // PDF: mỗi hàng của bảng là một dòng lịch (các cột tách theo khoảng trống)
   return fromRows(pdfRows || [], match).slots
