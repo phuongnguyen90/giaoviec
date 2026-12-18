@@ -318,6 +318,7 @@ export async function readExamRows(file, profiles, opts = {}) {
     const cDur = col(/th[oờ]i gian( l[aà]m b[aà]i)?$|th[oờ]i gian l[aà]m|ph[uú]t/i), cSV = col(/s[oố] sv/i), cRoom = col(/ph[oò]ng thi|^ph[oò]ng$/i)
     const cNeed = col(/s[oố] (cb|c[aá]n b[oộ]) coi/i)
     const cCoi = col(/^(?!.*s[oố] ).*(coi thi|cbct)/i), cCham = col(/^(?!.*(th[oờ]i gian|b[aắ]t đ[aầ]u)).*ch[aấ]m thi/i)
+    const cDe = col(/gi[oớ]i thi[eệ]u đ[eề]|ra đ[eề]/i), cPb = col(/ph[aả]n bi[eệ]n đ[eề]/i)
     const dateCols = []
     H.forEach((c, j) => { if (/ng[aà]y thi|bu[oổ]i/i.test(c)) dateCols.push(j) })
     if (subRow) sub.forEach((c, j) => { if (/^s[aá]ng$|^chi[eề]u$/i.test(c) && !dateCols.includes(j)) dateCols.push(j) })
@@ -337,14 +338,23 @@ export async function readExamRows(file, profiles, opts = {}) {
       const form = cForm >= 0 ? r[cForm] : ''
       const oral = /v[aấ]n đ[aá]p|th[uự]c h[aà]nh/i.test(form)
       const machine = isMachineExam(form)
-      let cell = cCoi >= 0 ? r[cCoi] : ''
-      if (!cell && oral && cCham >= 0) cell = r[cCham]
+      // Cán bộ coi thi: cột Coi thi; nếu trống → thi thực hành/vấn đáp lấy cán bộ chấm (coi kiêm chấm, tính 1 lượt);
+      // thêm cán bộ giới thiệu đề, phản biện đề (thường cũng là cán bộ coi thi môn đó)
+      const val = (j) => (j >= 0 && r[j] && !/^x+$/i.test(r[j]) ? r[j] : '')
+      const coiCell = val(cCoi)
+      const ktCell = [coiCell, val(cCham)].find((c) => /kh[aả]o th[ií]/i.test(c)) || ''
       const people = [], unmatched = []
-      if (/kh[aả]o th[ií]/i.test(cell)) {
-        if (/cntt|c[oô]ng ngh[eệ] th[oô]ng tin|khoa/i.test(cell.replace(/ph[oò]ng kh[aả]o th[ií]/i, ''))) people.push(...gv)
+      if (ktCell) {
+        if (/cntt|c[oô]ng ngh[eệ] th[oô]ng tin|khoa/i.test(ktCell.replace(/ph[oò]ng kh[aả]o th[ií]/i, ''))) people.push(...gv)
         else { info.khaothi++; continue }
-      } else if (cell && !/^x+$/i.test(cell)) {
-        for (const tok of cell.split(/[,;/+\n]|\s-\s|\svà\s/i).map((x) => x.trim()).filter(Boolean)) { const id = match(tok); if (id) people.push(id); else unmatched.push(tok) }
+      } else {
+        const cells = coiCell ? [coiCell] : [oral ? val(cCham) : '', val(cDe), val(cPb)].filter(Boolean)
+        for (const cell of cells) {
+          for (const tok of cell.split(/[,;/+\n]|\s-\s|\svà\s/i).map((x) => x.trim()).filter(Boolean)) {
+            const id = match(tok)
+            if (id) { if (!people.includes(id)) people.push(id) } else if (!unmatched.includes(tok)) unmatched.push(tok)
+          }
+        }
       }
       if (date < today) { info.past++; continue }
       if (machine) { people.length = 0; unmatched.length = 0; info.machine = (info.machine || 0) + 1 }
