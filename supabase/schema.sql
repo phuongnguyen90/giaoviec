@@ -446,3 +446,43 @@ create policy evidence_delete on storage.objects for delete to authenticated
       or public.is_admin()
     )
   );
+
+-- ---------------------------------------------------------------------
+-- 9. KÍCH HOẠT TÀI KHOẢN TẠO SẴN
+--    Tài khoản do quản trị tạo sẵn chưa có mật khẩu. Giảng viên xác minh bằng
+--    email + số di động (bảng staff_roster, không ai đọc được qua API), rồi tự đặt mật khẩu.
+-- ---------------------------------------------------------------------
+create table if not exists public.staff_roster (
+  email      text primary key,
+  phone      text not null,
+  activated  boolean not null default false
+);
+alter table public.staff_roster enable row level security;
+revoke all on public.staff_roster from anon, authenticated;
+
+create or replace function public.activate_account(p_email text, p_phone text, p_password text)
+returns void
+language plpgsql security definer set search_path = public, extensions as $$
+declare v_id uuid; v_phone text; v_done boolean;
+begin
+  select phone, activated into v_phone, v_done from staff_roster where email = lower(btrim(p_email));
+  if v_phone is null or regexp_replace(coalesce(p_phone, ''), '\D', '', 'g') <> v_phone then
+    raise exception 'Email hoặc số di động không khớp với danh sách giảng viên';
+  end if;
+  if v_done then
+    raise exception 'Tài khoản đã được kích hoạt. Hãy đăng nhập, hoặc dùng Quên mật khẩu';
+  end if;
+  if length(coalesce(p_password, '')) < 8 or p_password ~ '^[0-9]+$' then
+    raise exception 'Mật khẩu tối thiểu 8 ký tự và không được chỉ gồm chữ số';
+  end if;
+  select id into v_id from auth.users where lower(email) = lower(btrim(p_email));
+  if v_id is null then raise exception 'Chưa có tài khoản cho email này'; end if;
+  update auth.users set encrypted_password = extensions.crypt(p_password, extensions.gen_salt('bf')),
+         email_confirmed_at = coalesce(email_confirmed_at, now()), updated_at = now()
+   where id = v_id;
+  update staff_roster set activated = true where email = lower(btrim(p_email));
+  update profiles set must_change_password = false where id = v_id;
+end $$;
+
+revoke all on function public.activate_account(text, text, text) from public;
+grant execute on function public.activate_account(text, text, text) to anon, authenticated;
