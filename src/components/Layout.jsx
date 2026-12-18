@@ -38,6 +38,7 @@ export default function Layout() {
       { to: '/hoi-thao', label: 'Hội thảo khoa học', icon: 'conf', badge: confBadge || null, hot: confBadge > 0 },
     ] },
     { sec: 'Giảng dạy', items: [
+      { to: '/coi-thi', label: 'Lịch coi thi', icon: 'exam' },
       { to: '/nghi-day', label: 'Nghỉ dạy – Dạy bù', icon: 'leave', badge: leaveBadge || null, hot: leaveBadge > 0 },
     ] },
     { sec: 'Quản lý', items: [
