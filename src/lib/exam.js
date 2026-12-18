@@ -50,7 +50,7 @@ const ROOM = /(?:phòng|P\.)\s*([A-Za-z0-9.\-/]+)|\b([A-H]\d?[.-]?\d{2,3})\b/i
 
 // Từ khóa nhận diện cột
 const COLS = {
-  date: /ng[aà]y/i, time: /gi[oờ]|ca thi|^ca\b|th[oờ]i gian|bu[oổ]i/i, subject: /h[oọ]c ph[aầ]n|m[oô]n|t[eê]n hp/i,
+  date: /ng[aà]y/i, time: /gi[oờ]|ca thi|^ca\b|th[oờ]i gian|bu[oổ]i/i, subject: /h[oọ]c\s*ph[aầ]n|m[oô]n|t[eê]n hp/i,
   room: /ph[oò]ng/i, proctor: /c[aá]n b[oộ]|cbct|coi thi|gi[aá]m th[iị]|gi[aá]m s[aá]t/i, cls: /l[oớ]p/i,
 }
 
@@ -72,7 +72,7 @@ function fromRows(rows, match) {
   const slots = []
   let lastDate = '', lastTime = ''
   for (let i = hi + 1; i < rows.length; i++) {
-    const r = rows[i].map((c) => String(c ?? '').trim())
+    const r = rows[i].map((c) => String(c ?? '').replace(/[\s|_]+$/, '').trim())
     if (!r.some(Boolean)) continue
     const rowText = r.join(' | ')
     const proctorText = map.proctor ? map.proctor.map((j) => r[j]).join(' | ') : rowText
@@ -110,4 +110,24 @@ export async function parseExamFile(file, profiles, pdfRows) {
   }
   // PDF: mỗi hàng của bảng là một dòng lịch (các cột tách theo khoảng trống)
   return fromRows(pdfRows || [], match).slots
+}
+
+// Lịch thi / tin nhắn dạng chữ (nhận diện từ ảnh chụp, hoặc dán): thử như bảng, không được thì đọc từng dòng
+export function parseExamText(lines, profiles) {
+  const match = buildMatcher(profiles)
+  const rows = lines.map((l) => l.split(/\s*\|\s*|\t|\s{2,}/))
+  const t = fromRows(rows, match)
+  if (t.header && t.slots.length) return t.slots
+  const slots = []
+  let lastDate = '', lastTime = ''
+  for (const l of lines) {
+    const date = parseDate(l), time = parseTime(l)
+    if (date) lastDate = date
+    if (time) lastTime = time
+    const people = match(l)
+    if (!people.length || !(date || lastDate)) continue
+    slots.push({ key: Math.random(), date: date || lastDate, time: time || lastTime, subject: '', cls: '',
+      room: l.match(ROOM)?.[1] || l.match(ROOM)?.[2] || '', people, unmatched: [], raw: l.slice(0, 200) })
+  }
+  return slots
 }

@@ -803,3 +803,11 @@ body { background: linear-gradient(170deg, #e9f8f1 0%, #f4fcf9 45%, #eefaf5 100%
 .ack-switch button { position: relative; z-index: 1; flex: 1 1 0; width: 130px; white-space: nowrap; border: none; background: none; padding: 5px 14px; font: inherit; font-size: 13px; font-weight: 600; color: #7d8a86; cursor: pointer; border-radius: 99px; }
 .ack-switch button.on { color: var(--ink); }
 .ack-switch.right button.on { color: #fff; }
+
+/* Thông tin từ ảnh chụp / tin nhắn */
+.info-src { display: flex; gap: 10px; margin-top: 6px; align-items: flex-start; }
+.info-src img { width: 92px; max-height: 120px; object-fit: cover; object-position: top; border-radius: 8px; border: 1px solid #cfdcf5; }
+.info-txt { flex: 1; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
+.info-txt textarea { width: 100%; font-size: 12.5px; }
+.tag-sug { background: #f1ebff; color: #6a4bc4; border: 1px solid #ddd0fb; }
+.chip-sug { box-shadow: inset 0 0 0 1px #c9b6f7; }

@@ -4,6 +4,7 @@ import { attachToTasks } from '../lib/taskfiles'
 import { useApp } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { QUICK_GROUPS } from '../lib/constants'
+import { analyzeInfo, ocrImage } from '../lib/infoscan'
 import { DOC_TYPES, extractDocxMeta, extractPdfMeta, extractPdfRows, sha256 } from '../lib/pdfmeta'
 import { parseExamFile } from '../lib/exam'
 import { displayName, fmtSize, roleName, toLocalInput, userRoles, issuableUnits, ISSUING_UNITS } from '../lib/utils'
@@ -26,8 +27,16 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
     drafts.forEach(async (d) => {
       if (items[d.key]) return
       setItems((s) => ({ ...s, [d.key]: { loading: true } }))
-      if (d.link) {
-        setItems((s) => ({ ...s, [d.key]: base({ doc_type: 'Công văn', summary: '', external_url: '' }) }))
+      if (d.info) {
+        let text = d.text || ''
+        let hash = null
+        try {
+          if (d.file) {
+            hash = await sha256(d.file)
+            text = await ocrImage(d.file, (p) => setItems((s) => ({ ...s, [d.key]: { loading: true, progress: p } })))
+          }
+        } catch { text = '' }
+        setItems((s) => ({ ...s, [d.key]: base({ doc_type: 'Thông tin', hash, ...infoFields(text) }) }))
         return
       }
       const f = d.file
@@ -50,6 +59,16 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
         mode: examLike && slots.length ? 'exam' : 'notify', summary: meta.summary }) }))
     })
   }, [drafts]) // eslint-disable-line
+
+  // Phân tích chữ của thông tin (ảnh chụp / tin nhắn): nội dung, hạn, người liên quan gợi ý
+  function infoFields(text) {
+    const a = analyzeInfo(text, activeProfiles)
+    const dl = a.deadline
+    return { info_text: text, excerpt: text.slice(0, 2500), summary: a.summary, people: a.people, suggested: a.people,
+      audience: a.people.length ? [] : ['all'], slots: a.slots, mode: a.slots.length ? 'exam' : 'notify',
+      deadline_hint: dl?.quote || '', due_date: dl?.date || '', deadline: dl ? `${dl.date}T${dl.time || '17:00'}` : plusDays(7), dl_touched: false }
+  }
+  const reanalyze = (k) => setItems((s) => ({ ...s, [k]: { ...s[k], ...infoFields(s[k].info_text || '') } }))
 
   function base(x) {
     return { doc_type: '', number: '', issued_date: '', issuer: '', summary: '', external_url: '', audience: ['all'], people: [],
@@ -86,7 +105,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
       const year = (it.issued_date || new Date().toISOString()).slice(0, 4)
       const ext = (d.file.name.match(/\.[a-z0-9]+$/i)?.[0] || '.pdf').toLowerCase()
       file_path = it.dup?.file_path || `${year}/${it.hash}${ext}`
-      file_name = d.file.name; file_size = d.file.size
+      file_name = d.info ? `Anh-thong-tin_${(it.hash || '').slice(0, 8)}${ext}` : d.file.name; file_size = d.file.size
       if (!it.dup?.file_path) {
         const up = await supabase.storage.from(DOCS).upload(file_path, d.file, { upsert: false, contentType: d.file.type || undefined })
         if (up.error && !/exists|Duplicate/i.test(up.error.message)) { notify(up.error.message, 'err'); return false }
@@ -129,8 +148,9 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
           end.toISOString(), s.people, false, 'none')
       }
     }
-    if (created.length && shots.length) {
-      try { await attachToTasks(created, shots) } catch (e) { notify('Chưa đính kèm được ảnh: ' + e.message, 'err') }
+    const extra = d.info && d.file ? [d.file] : []
+    if (created.length && (shots.length || extra.length)) {
+      try { await attachToTasks(created, [...extra, ...shots]) } catch (e) { notify('Chưa đính kèm được ảnh: ' + e.message, 'err') }
     }
     return true
   }
@@ -159,13 +179,13 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
       )}
       {drafts.map((d) => {
         const it = items[d.key]
-        if (!it || it.loading) return <div key={d.key} className="draft muted small"><span className="spinner" /> Đang đọc {d.file?.name}…</div>
+        if (!it || it.loading) return <div key={d.key} className="draft muted small"><span className="spinner" /> {d.info && d.file ? `Đang nhận diện chữ trong ảnh${it?.progress ? ` ${Math.round(it.progress * 100)}%` : ''}… (lần đầu tải bộ đọc tiếng Việt, hơi lâu)` : `Đang đọc ${d.file?.name || 'nội dung'}…`}</div>
         const unmatched = [...new Set(it.slots.flatMap((s) => s.unmatched))]
         return (
           <div key={d.key} className="draft">
             <div className="row-gap small">
-              {d.file ? <b>📄 {d.file.name}</b> : <b>🔗 Văn bản dạng liên kết</b>}
-              {d.file && <span className="muted">{fmtSize(d.file.size)}{it.pages ? ` · ${it.pages} trang` : ''}</span>}
+              {d.info ? <b>{d.file ? '🖼 Thông tin từ ảnh chụp' : '💬 Thông tin dán vào'}</b> : <b>📄 {d.file.name}</b>}
+              {d.file && !d.info && <span className="muted">{fmtSize(d.file.size)}{it.pages ? ` · ${it.pages} trang` : ''}</span>}
               {it.scanned && d.file && /\.pdf$/i.test(d.file.name) && <span className="tag">PDF scan — kiểm tra thông tin</span>}
               {it.dup && <span className="tag tag-role">Tệp đã có — không tải lại</span>}
               <span className="spacer" />
@@ -173,10 +193,11 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
               <button className="link danger" onClick={() => remove(d.key)}>bỏ</button>
             </div>
             <label className="sum-box">
-              <span className="sum-label">{it.mode === 'task' ? 'Nội dung văn bản — cũng là tên công việc' : 'Nội dung văn bản (về việc gì)'}</span>
+              <span className="sum-label">{`Nội dung ${d.info ? 'thông tin' : 'văn bản'}`}{it.mode === 'task' ? ' — cũng là tên công việc' : ' (về việc gì)'}</span>
               <textarea className="input sum-input" rows={2} placeholder="Ví dụ: Nộp đề cương chi tiết học phần học kỳ II" value={it.summary} onChange={(e) => upd(d.key, { summary: e.target.value })} />
             </label>
-            <div className="meta-line">
+            {d.info && <InfoSource d={d} it={it} onText={(t) => upd(d.key, { info_text: t })} onRedo={() => reanalyze(d.key)} />}
+            {!d.info && <div className="meta-line">
               {it.showMeta ? (
                 <div className="draft-grid">
                   <select className="input input-sm" value={it.doc_type} onChange={(e) => upd(d.key, { doc_type: e.target.value })}>
@@ -191,7 +212,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
                   <span className="meta-edit">✎ sửa</span>
                 </button>
               )}
-            </div>
+            </div>}
             {d.link && <input className="input input-sm no-cap" style={{ marginTop: 6 }} placeholder="Dán đường liên kết tới văn bản" value={it.external_url} onChange={(e) => upd(d.key, { external_url: e.target.value })} />}
 
             {it.mode !== 'exam' && (it.deadline_hint
@@ -209,7 +230,8 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
                   <option value="">+ Thêm người…</option>
                   {activeProfiles.map((p) => <option key={p.id} value={p.id}>{displayName(p)}</option>)}
                 </select>
-                {it.people.map((id) => <span key={id} className="chip chip-sel">{displayName(byId[id])}<button onClick={() => upd(d.key, { people: it.people.filter((x) => x !== id) })}>✕</button></span>)}
+                {it.suggested?.length > 0 && <span className="tag tag-sug" title="Tự nhận diện từ nội dung — kiểm tra lại">✨ gợi ý {it.suggested.length} người</span>}
+                {it.people.map((id) => <span key={id} className={`chip chip-sel ${it.suggested?.includes(id) ? 'chip-sug' : ''}`}>{displayName(byId[id])}<button onClick={() => upd(d.key, { people: it.people.filter((x) => x !== id) })}>✕</button></span>)}
                 <span className="small strong">{recipientsOf(it).length} người</span>
               </div>
             )}
@@ -283,6 +305,25 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
           </div>
         )
       })}
+    </div>
+  )
+}
+
+// Ảnh gốc + chữ nhận diện được (sửa được), bấm phân tích lại để cập nhật gợi ý
+function InfoSource({ d, it, onText, onRedo }) {
+  const [url, setUrl] = useState('')
+  const [open, setOpen] = useState(!d.file)
+  useEffect(() => { if (!d.file) return undefined; const u = URL.createObjectURL(d.file); setUrl(u); return () => URL.revokeObjectURL(u) }, [d.file])
+  return (
+    <div className="info-src">
+      {url && <a href={url} target="_blank" rel="noreferrer" title="Xem ảnh gốc"><img src={url} alt="" /></a>}
+      <div className="info-txt">
+        <button type="button" className="link small" onClick={() => setOpen(!open)}>{open ? '▾' : '▸'} {d.file ? 'Chữ nhận diện từ ảnh' : 'Nội dung gốc'}{it.info_text ? '' : ' (không đọc được — gõ hoặc dán vào)'}</button>
+        {open && <>
+          <textarea className="input input-sm no-cap" rows={5} value={it.info_text} onChange={(e) => onText(e.target.value)} placeholder="Nội dung tin nhắn / lịch…" />
+          <button type="button" className="btn btn-xs" onClick={onRedo}>↻ Phân tích lại (nội dung, hạn, người liên quan)</button>
+        </>}
+      </div>
     </div>
   )
 }

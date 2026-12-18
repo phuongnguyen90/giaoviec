@@ -31,7 +31,7 @@ export default function Layout() {
       manager && { to: '/duyet-ket-qua', label: 'Duyệt kết quả', icon: 'check', badge: approveBadge || null, hot: approveBadge > 0 },
     ] },
     { sec: 'Văn bản & họp', items: [
-      { to: '/van-ban', label: 'Văn bản triển khai', icon: 'doc', badge: docUnread || null, hot: docUnread > 0 },
+      { to: '/van-ban', label: 'Văn bản / Thông tin', icon: 'doc', badge: docUnread || null, hot: docUnread > 0 },
       { to: '/bien-ban', label: 'Họp & Biên bản', icon: 'minutes', badge: minuteBadge || null, hot: minuteBadge > 0 },
     ] },
     { sec: 'Khoa học', items: [
