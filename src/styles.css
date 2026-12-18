@@ -615,3 +615,24 @@ kbd { display: inline-block; font: 600 11.5px ui-monospace, monospace; backgroun
 .text-orange { color: var(--orange); }
 .rv-count .c-ret { color: var(--orange); }
 .chip-redo { background: var(--orange-50); color: var(--orange); border-color: #f5cba7; }
+
+/* ---------------- Tông đỏ dịu mắt (ghi đè) ---------------- */
+:root { --red: #c4554a; --red-50: #fdf3f1; --red-100: #f4d5cf; --red-ink: #9e4339; }
+@keyframes pulse-ring {
+  0% { box-shadow: 0 0 0 0 rgba(196, 85, 74, .22); }
+  70% { box-shadow: 0 0 0 5px rgba(196, 85, 74, 0); }
+  100% { box-shadow: 0 0 0 0 rgba(196, 85, 74, 0); }
+}
+.pulse { animation: pulse-ring 2.8s infinite; }
+.st-overdue { background: var(--red-50); color: var(--red-ink); border: 1px solid var(--red-100); animation: none; }
+.st-overdue::before { background: var(--red); }
+.alert-err { background: var(--red-50); color: var(--red-ink); border: 1px solid var(--red-100); font-weight: 500; }
+.tgroup-h.g-overdue { background: var(--red-50); color: var(--red-ink); border-bottom-color: var(--red-100); }
+.stat-red { background: var(--red-50); border-color: var(--red-100); }
+.stat-red .stat-val { color: var(--red-ink); } .stat-red .stat-lbl { color: var(--red-ink); opacity: .8; }
+.stat-red::after { background: rgba(196, 85, 74, .06); }
+.count-red { background: var(--red-100); color: var(--red-ink); }
+.nav-badge { background: #d0695d; }
+.chip-overdue { background: var(--red-50); color: var(--red-ink); border-color: var(--red-100); }
+.steps li.bad span { background: #d0695d; }
+.sb-overdue { background: #d98478; }
