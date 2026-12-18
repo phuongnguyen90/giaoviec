@@ -143,7 +143,7 @@ export default function TaskDetail({ task, onClose }) {
         <div className="alert alert-warn" style={{ marginTop: 8 }}>
           🔍 <b>{waiting.length}</b> kết quả chờ bạn duyệt
           <span className="spacer" />
-          <button className="btn btn-xs btn-primary" onClick={() => review(waiting.map((a) => a.user_id), true)}>✓ Đạt tất cả {waiting.length}</button>
+          <button className="btn btn-xs btn-all" onClick={() => review(waiting.map((a) => a.user_id), true)}>✓✓ Đạt tất cả {waiting.length}</button>
         </div>
       )}
       <div className="table-wrap" style={{ marginTop: 8 }}>

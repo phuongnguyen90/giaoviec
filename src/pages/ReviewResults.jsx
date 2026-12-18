@@ -78,7 +78,7 @@ export default function ReviewResults() {
                 <span className="muted small nowrap">hạn {fmtDateTime(t.deadline)}</span>
                 <span className="spacer" />
                 <span className="rv-count"><b className="c-wait">{items.length}</b> chờ · <b className="c-ok">{nOk}</b> đạt · <b className="c-ret">{nRet}</b> làm lại · <b>{nNot}</b> chưa nộp</span>
-                <button className="btn btn-xs btn-primary" disabled={!!busy} onClick={() => actMany(t, items.map(({ a }) => a))}>✓ Đạt tất cả {items.length}</button>
+                <button className="btn btn-xs btn-all" disabled={!!busy} onClick={() => actMany(t, items.map(({ a }) => a))}>✓✓ Đạt tất cả {items.length}</button>
               </header>
               <div className="rv-rows">{items.map(({ a }) => {
                 const files = (t.evidences || []).filter((e) => e.user_id === a.user_id)
