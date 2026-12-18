@@ -76,7 +76,7 @@ export default function App() {
         <Route path="bang-viec" element={<Board />} />
         {manager && <Route path="giao-viec" element={<Deploy />} />}
         {manager && <Route path="giao-viec/:id" element={<TaskForm />} />}
-        {manager && <Route path="thong-ke" element={<Stats />} />}
+        <Route path="thong-ke" element={<Stats />} />
         {manager && <Route path="duyet-ket-qua" element={<ReviewResults />} />}
         {me.is_admin && <Route path="quan-tri" element={<Admin />} />}
         <Route path="nghi-day" element={<Leave />} />

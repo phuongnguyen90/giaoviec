@@ -41,7 +41,7 @@ export default function Layout() {
       { to: '/nghi-day', label: 'Nghỉ dạy – Dạy bù', icon: 'leave', badge: leaveBadge || null, hot: leaveBadge > 0 },
     ] },
     { sec: 'Quản lý', items: [
-      manager && { to: '/thong-ke', label: 'Thống kê', icon: 'stats' },
+      { to: '/thong-ke', label: 'Thống kê', icon: 'stats' },
       me.is_admin && { to: '/quan-tri', label: 'Người dùng', icon: 'users' },
       (me.is_admin || me.is_dean) && { to: '/nhat-ky', label: 'Nhật ký sửa / xoá', icon: 'history' },
       { to: '/ho-so', label: 'Hồ sơ cá nhân', icon: 'user' },
