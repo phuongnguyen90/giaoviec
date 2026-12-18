@@ -888,7 +888,7 @@ body { background: linear-gradient(170deg, #e9f8f1 0%, #f4fcf9 45%, #eefaf5 100%
 .lead-tag { display: inline-block; font-size: 11px; font-weight: 700; color: #8a5a00; background: #fff1d6; border: 1px solid #f0d39a; border-radius: 99px; padding: 0 7px; margin-right: 6px; }
 
 /* Việc của tôi: 2 nửa — việc chung | lịch thi riêng */
-.mt-split.has-exam { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+.mt-split.has-exam { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 14px; align-items: start; }
 @media (max-width: 1100px) { .mt-split.has-exam { grid-template-columns: 1fr; } .mt-split.has-exam .exam-remind { order: -1; } }
 .mt-split .exam-remind { position: sticky; top: 10px; max-height: calc(100vh - 40px); overflow-y: auto; margin-bottom: 0; }
 .er-row { align-items: flex-start; }
@@ -926,3 +926,12 @@ body { background: linear-gradient(170deg, #e9f8f1 0%, #f4fcf9 45%, #eefaf5 100%
 
 .doc-ic { color: #9aa9a4; }
 .trow:hover .doc-ic { color: var(--primary); }
+
+/* Lịch thi: cột thẳng hàng — thời điểm | loại | nội dung | xem */
+.exam-remind .er-row { display: grid; grid-template-columns: 74px 84px minmax(0, 1fr) 26px; column-gap: 6px; align-items: start; }
+.exam-remind .er-when { min-width: 0; display: flex; align-items: center; white-space: nowrap; line-height: 20px; }
+.exam-remind .er-hot .er-when { justify-content: center; }
+.exam-remind .er-row .role-tag { justify-self: stretch; text-align: center; margin-top: 1px; }
+.exam-remind .er-title { line-height: 1.4; padding-top: 1px; }
+.exam-remind .er-imp { flex: none; margin-right: 5px; }
+.exam-remind .er-doc { grid-column: 4; }
