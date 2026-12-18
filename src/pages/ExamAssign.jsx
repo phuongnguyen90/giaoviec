@@ -151,13 +151,19 @@ export default function ExamAssign() {
     const { data: r, error } = await supabase.from('exam_rounds').insert({ title: 'Môn chung – ' + (dp.info.title || file.name.replace(/\.[^.]+$/, '')), kind: 'chung', place, source_name: file.name }).select().single()
     if (error) { setBusyMsg(''); return notify(error.message, 'err') }
     const { data: ins, error: e2 } = await supabase.from('exam_sessions').insert(dp.slots.map((x) => ({ round_id: r.id, kind: 'chung', exam_date: x.date, session: x.session || 'sáng',
-      need: Math.max(1, x.people.length + x.unmatched.length), subject: 'Môn chung (Phòng Khảo thí điều động)', room: place, unmatched: x.unmatched }))).select()
+      need: Math.max(1, x.need || 0, x.people.length + x.unmatched.length), subject: 'Môn chung (Phòng Khảo thí điều động)', room: place, unmatched: x.unmatched }))).select()
     if (e2) { setBusyMsg(''); return notify(e2.message, 'err') }
     const pre = []; ins.forEach((s0, i) => dp.slots[i].people.forEach((u) => pre.push({ session_id: s0.id, user_id: u })))
     if (pre.length) await supabase.from('exam_proctors').insert(pre)
+    // Phiếu chỉ ghi số lượt → tự cử đủ người, tránh người đã coi môn riêng cùng buổi
+    const base = {}; pre.forEach((x) => { (base[x.session_id] ||= []).push(x.user_id) })
+    const auto = autoAssign(ins, base, pool, busy)
+    const add = []
+    ins.forEach((s0) => (auto[s0.id] || []).forEach((u) => { if (!(base[s0.id] || []).includes(u)) add.push({ session_id: s0.id, user_id: u }) }))
+    if (add.length) await supabase.from('exam_proctors').insert(add)
     await loadRounds(); setSp({ dot: r.id }); setBusyMsg('')
     const miss = dp.slots.reduce((n, x) => n + x.unmatched.length, 0)
-    notify(`Đã nhập lịch môn chung: ${ins.length} buổi, ${pre.length} lượt cán bộ được điều động.${miss ? ` ${miss} tên chưa nhận ra.` : ''}`)
+    notify(`Đã nhập lịch môn chung: ${ins.length} buổi · ${pre.length} lượt có sẵn tên · tự cử thêm ${add.length} lượt (không trùng môn riêng).${miss ? ` ${miss} tên chưa nhận ra.` : ''} Xuất "Danh sách coi thi (Word)" để gửi Phòng Khảo thí.`)
   }
 
   const setPeople = async (sid, ids) => {
@@ -329,7 +335,7 @@ export default function ExamAssign() {
                   <button className="btn btn-primary" disabled={!!busyMsg || !filled} onClick={publish}>{round.published_at ? '↻ Cập nhật & gửi lại lịch' : '✓ Chốt & gửi lịch coi thi'}</button>
                   <div className="small muted">{round.published_at ? `Đã gửi lúc ${new Date(round.published_at).toLocaleString('vi-VN')}. Sửa xong bấm cập nhật để người được phân nhận lịch mới.` : 'Mỗi cán bộ nhận việc "Coi thi" đúng buổi, được nhắc chiều hôm trước và tối Chủ nhật.'}</div>
                   <div className="row-gap">
-                    <button className="btn btn-sm" disabled={!sessions.length} onClick={exportDispatch}>⬇ Danh sách coi thi (Word)</button>
+                    <button className="btn btn-sm" disabled={!sessions.length} onClick={exportDispatch}>⬇ {round.kind === 'chung' ? 'Phiếu cử CBCT gửi Phòng Khảo thí (Word)' : 'Danh sách coi thi (Word)'}</button>
                     <button className="btn btn-sm" disabled={!sessions.length} onClick={exportStats}>⬇ Phân công (Excel)</button>
                   </div>
                 </div>

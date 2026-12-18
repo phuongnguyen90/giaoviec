@@ -259,23 +259,26 @@ export function parseDispatch(text, profiles, unit = /cntt|c[oô]ng ngh[eệ] th
     if (!on) continue
     if (/^\s*-?\s*ghi ch[uú]/i.test(line)) break
     const cells = line.split(/\t|\s\|\s/).map((c) => c.trim()).filter(Boolean)
-    let names = null
+    let names = null, count = 0, sesHere = false
     for (const c of cells) {
       const d = parseDate(c)
       if (d && /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(c)) { date = d; continue }
+      if (/^(s[aá]ng|chi[eề]u|t[oố]i)$/i.test(c)) sesHere = true
       if (/^s[aá]ng$/i.test(c)) { ses = 'sang'; continue }
       if (/^chi[eề]u$/i.test(c)) { ses = 'chieu'; continue }
       if (/^t[oố]i$/i.test(c)) { ses = 'toi'; continue }
-      if (/^[\d\s+]+$/.test(c)) continue
+      if (/^[\d\s+]+$/.test(c)) { count = c.split('+').reduce((n, x) => n + (parseInt(x, 10) || 0), 0); continue }
       const toks = c.split(/[,;\n]|\s-\s|\svà\s/i).map((x) => x.trim()).filter(Boolean)
       const ids = toks.map((x) => match(x))
       if (ids.some(Boolean) || toks.length > 1) names = { people: ids.filter(Boolean), unmatched: toks.filter((_, i) => !ids[i]) }
     }
-    if (!names || !date) continue
+    // phiếu Phòng Khảo thí gửi: có số lượt CBCT mỗi buổi, khoa điền tên (có thể còn trống)
+    if (!date || (!names && !(count && sesHere))) continue
     if (date < today) continue
+    names ||= { people: [], unmatched: [] }
     const label = { sang: 'sáng', chieu: 'chiều', toi: 'tối' }[ses] || ''
     slots.push({ key: Math.random(), role: 'Coi thi', date, time: T[ses] || T.sang, session: label || 'sáng', subject: `Buổi ${label}`.trim(), cls: '', room: place, duration: 240,
-      people: [...new Set(names.people)], unmatched: names.unmatched, raw: line.slice(0, 200) })
+      people: [...new Set(names.people)], unmatched: names.unmatched, need: count || 0, raw: line.slice(0, 200) })
   }
   return { slots, info }
 }
