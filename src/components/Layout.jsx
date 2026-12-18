@@ -1,7 +1,7 @@
 import { NavLink, Outlet } from 'react-router-dom'
 import { useEffect, useState } from 'react'
 import { useApp } from '../lib/store'
-import { canAssign, canReviewLeave, displayName, isAcademic, roleBadges, assigneeStatus, personStatus, newMeetings } from '../lib/utils'
+import { canAssign, canReviewLeave, displayName, isAcademic, roleBadges, assigneeStatus, personStatus, newMeetings, isExamTask } from '../lib/utils'
 import Icon from './Icons'
 
 export default function Layout() {
@@ -11,7 +11,10 @@ export default function Layout() {
   useEffect(() => { const f = () => setTick((x) => x + 1); window.addEventListener('meetings-seen', f); return () => window.removeEventListener('meetings-seen', f) }, [])
   const manager = canAssign(me)
 
-  const myPending = tasks.filter((t) => t.task_assignees?.some((a) => a.user_id === me.id && !a.done_at))
+  const myPending = tasks.filter((t) => !isExamTask(t) && t.task_assignees?.some((a) => a.user_id === me.id && !a.done_at))
+  // Công tác thi: số lịch trong 3 ngày tới (chưa xong)
+  const examSoon = tasks.filter((t) => isExamTask(t) && t.task_assignees?.some((a) => a.user_id === me.id && !a.done_at)
+    && new Date(t.deadline) > Date.now() && new Date(t.deadline) < Date.now() + 3 * 86400000).length
   const myOverdue = myPending.filter((t) => personStatus(t, t.task_assignees.find((a) => a.user_id === me.id)) === 'overdue').length
   const myTaskIds = new Set(tasks.filter((t) => t.created_by === me.id).map((t) => t.id))
   const extToReview = extensions.filter((x) => x.status === 'pending' && myTaskIds.has(x.task_id)).length
@@ -37,8 +40,11 @@ export default function Layout() {
     { sec: 'Khoa học', items: [
       { to: '/hoi-thao', label: 'Hội thảo khoa học', icon: 'conf', badge: confBadge || null, hot: confBadge > 0 },
     ] },
+    { sec: 'Thi cử', items: [
+      { to: '/cong-tac-thi', label: 'Công tác thi của tôi', icon: 'exam', badge: examSoon || null, hot: examSoon > 0 },
+      { to: '/coi-thi', label: (me.is_academic_affairs || me.is_dean || me.is_admin) ? 'Phân lịch coi thi' : 'Lịch coi thi toàn khoa', icon: 'board' },
+    ] },
     { sec: 'Giảng dạy', items: [
-      { to: '/coi-thi', label: 'Lịch coi thi', icon: 'exam' },
       { to: '/nghi-day', label: 'Nghỉ dạy – Dạy bù', icon: 'leave', badge: leaveBadge || null, hot: leaveBadge > 0 },
     ] },
     { sec: 'Quản lý', items: [

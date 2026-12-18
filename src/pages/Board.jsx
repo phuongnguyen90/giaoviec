@@ -5,7 +5,7 @@ import { TaskGroups } from '../components/TaskList'
 import TaskDetail from '../components/TaskDetail'
 import Icon from '../components/Icons'
 import { DEPARTMENTS, ROLES } from '../lib/constants'
-import { displayName, normalize, taskStatus } from '../lib/utils'
+import { displayName, normalize, taskStatus, isExamTask } from '../lib/utils'
 import { exportTasks } from '../lib/exporters'
 
 export default function Board() {
@@ -18,7 +18,7 @@ export default function Board() {
   const [onlyMine, setOnlyMine] = useState(false)
   const [openId, setOpenId] = useState(null)
 
-  const withSt = useMemo(() => tasks.map((t) => ({ t, st: taskStatus(t) })), [tasks])
+  const withSt = useMemo(() => tasks.filter((t) => !isExamTask(t)).map((t) => ({ t, st: taskStatus(t) })), [tasks])
   const counts = useMemo(() => {
     const c = { all: withSt.length, ok: 0, soon: 0, overdue: 0, done: 0, late_done: 0 }
     withSt.forEach(({ st }) => c[st]++)

@@ -216,3 +216,7 @@ export function newMeetings(minutes, me) {
   return minutes.filter((m) => new Date(m.meeting_at).getTime() > now - 3600e3 && m.status !== 'final' && !seen.has(m.id)
     && (m.attendees?.includes(me.id) || m.secretary_id === me.id || m.chair_id === me.id) && m.created_by !== me.id)
 }
+
+// Công tác thi: các việc Coi thi / Chấm thi / Ra đề / Phản biện đề (hiển thị riêng, không lẫn vào Việc của tôi)
+export const EXAM_RE = /^(Coi thi|Chấm thi|Ra đề|Phản biện đề):/
+export const isExamTask = (t) => EXAM_RE.test(t?.title || '')

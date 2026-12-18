@@ -213,7 +213,7 @@ export default function ExamAssign() {
   return (
     <div className="ea">
       <div className="page-head">
-        <h2 className="page-title">Lịch coi thi</h2>
+        <h2 className="page-title">{canEdit ? 'Phân lịch coi thi' : 'Lịch coi thi toàn khoa'}</h2>
         <span className="spacer" />
         {rounds.length > 0 && (
           <select className="input input-sm" style={{ maxWidth: 340 }} value={rid || ''} onChange={(e) => setSp({ dot: e.target.value })}>

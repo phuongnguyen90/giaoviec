@@ -10,6 +10,7 @@ import Board from './pages/Board'
 import TaskForm from './pages/TaskForm'
 import Deploy from './pages/Deploy'
 import ExamAssign from './pages/ExamAssign'
+import MyExams from './pages/MyExams'
 import Stats from './pages/Stats'
 import Admin from './pages/Admin'
 import Profile from './pages/Profile'
@@ -82,6 +83,7 @@ export default function App() {
         {me.is_admin && <Route path="quan-tri" element={<Admin />} />}
         <Route path="nghi-day" element={<Leave />} />
         <Route path="coi-thi" element={<ExamAssign />} />
+        <Route path="cong-tac-thi" element={<MyExams />} />
         <Route path="van-ban" element={<Documents />} />
         <Route path="bien-ban" element={<Minutes />} />
         <Route path="bien-ban/moi" element={<MinuteEditor />} />
