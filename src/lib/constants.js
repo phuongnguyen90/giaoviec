@@ -1,0 +1,47 @@
+// Danh mục dùng chung toàn hệ thống
+
+export const DEPARTMENTS = {
+  PPT: 'Phương pháp tin',
+  HTTT: 'Hệ thống thông tin',
+  KHMT: 'Khoa học máy tính',
+}
+
+// Chức danh có quyền giao việc (giá trị trùng với tasks.assigned_as)
+export const ROLES = {
+  dean: 'Lãnh đạo khoa',
+  head: 'Trưởng bộ môn',
+  youth: 'Bí thư Liên chi đoàn',
+  union: 'Chủ tịch Công đoàn',
+  admin: 'Quản trị',
+}
+
+export const ROLE_FLAG = {
+  dean: 'is_dean',
+  head: 'is_head',
+  youth: 'is_youth_secretary',
+  union: 'is_union_chair',
+  admin: 'is_admin',
+}
+
+// Số ngày trước hạn bắt đầu cảnh báo "sắp đến hạn"
+export const SOON_DAYS = 3
+
+export const STATUS = {
+  done: { label: 'Đã xong', cls: 'st-done' },
+  late_done: { label: 'Xong trễ hạn', cls: 'st-late' },
+  overdue: { label: 'Quá hạn', cls: 'st-overdue' },
+  soon: { label: 'Sắp đến hạn', cls: 'st-soon' },
+  ok: { label: 'Đang thực hiện', cls: 'st-ok' },
+}
+
+// Nhóm gắn thẻ nhanh khi giao việc
+export const QUICK_GROUPS = [
+  { key: 'all', label: 'Toàn khoa', match: () => true },
+  { key: 'PPT', label: 'BM Phương pháp tin', match: (p) => p.department === 'PPT' },
+  { key: 'HTTT', label: 'BM Hệ thống thông tin', match: (p) => p.department === 'HTTT' },
+  { key: 'KHMT', label: 'BM Khoa học máy tính', match: (p) => p.department === 'KHMT' },
+  { key: 'youth', label: 'Liên chi đoàn', match: (p) => p.in_youth_union || p.is_youth_secretary },
+  { key: 'union', label: 'Công đoàn', match: (p) => p.in_trade_union || p.is_union_chair },
+  { key: 'heads', label: 'Các Trưởng bộ môn', match: (p) => p.is_head },
+  { key: 'deans', label: 'Lãnh đạo khoa', match: (p) => p.is_dean },
+]

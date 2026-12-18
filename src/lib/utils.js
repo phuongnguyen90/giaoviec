@@ -1,0 +1,131 @@
+import { ROLES, ROLE_FLAG, SOON_DAYS, DEPARTMENTS } from './constants'
+
+const DAY = 86400000
+
+export function userRoles(p) {
+  if (!p) return []
+  return Object.keys(ROLE_FLAG).filter((r) => p[ROLE_FLAG[r]])
+}
+
+export function canAssign(p) {
+  return Boolean(p?.active) && userRoles(p).length > 0
+}
+
+export function displayName(p) {
+  if (!p) return '—'
+  const n = p.full_name || p.email
+  return p.title ? `${p.title} ${n}` : n
+}
+
+export function shortName(p) {
+  if (!p) return '—'
+  const n = (p.full_name || p.email || '').trim().split(/\s+/)
+  return n.length > 1 ? n.slice(-2).join(' ') : n[0]
+}
+
+export function roleBadges(p) {
+  const out = []
+  if (p.is_dean) out.push('Lãnh đạo khoa')
+  if (p.is_head) out.push(`Trưởng BM${p.department ? ' ' + p.department : ''}`)
+  if (p.is_youth_secretary) out.push('Bí thư LCĐ')
+  if (p.is_union_chair) out.push('CT Công đoàn')
+  if (p.is_admin) out.push('Quản trị')
+  return out
+}
+
+export function deptName(code) {
+  return DEPARTMENTS[code] || 'Chưa xếp bộ môn'
+}
+
+export function roleName(r) {
+  return ROLES[r] || r
+}
+
+// Trạng thái của một người thực hiện
+export function assigneeStatus(deadline, doneAt, now = Date.now()) {
+  const d = new Date(deadline).getTime()
+  if (doneAt) return new Date(doneAt).getTime() <= d ? 'done' : 'late_done'
+  if (now > d) return 'overdue'
+  if (d - now <= SOON_DAYS * DAY) return 'soon'
+  return 'ok'
+}
+
+// Trạng thái chung của cả việc
+export function taskStatus(task, now = Date.now()) {
+  const list = task.task_assignees || []
+  const pending = list.filter((a) => !a.done_at)
+  if (list.length && pending.length === 0) {
+    return list.some((a) => assigneeStatus(task.deadline, a.done_at) === 'late_done') ? 'late_done' : 'done'
+  }
+  return assigneeStatus(task.deadline, null, now)
+}
+
+export function progress(task) {
+  const list = task.task_assignees || []
+  const done = list.filter((a) => a.done_at).length
+  return { done, total: list.length, pct: list.length ? Math.round((done / list.length) * 100) : 0 }
+}
+
+export function fmtDateTime(v) {
+  if (!v) return ''
+  return new Date(v).toLocaleString('vi-VN', {
+    hour: '2-digit', minute: '2-digit', day: '2-digit', month: '2-digit', year: 'numeric',
+  })
+}
+
+export function fmtDate(v) {
+  if (!v) return ''
+  return new Date(v).toLocaleDateString('vi-VN', { day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
+export function relativeDeadline(deadline, now = Date.now()) {
+  const diff = new Date(deadline).getTime() - now
+  const abs = Math.abs(diff)
+  const days = Math.floor(abs / DAY)
+  const hours = Math.floor((abs % DAY) / 3600000)
+  const txt = days > 0 ? `${days} ngày${hours ? ` ${hours} giờ` : ''}` : hours > 0 ? `${hours} giờ` : `${Math.max(1, Math.floor(abs / 60000))} phút`
+  return diff >= 0 ? `còn ${txt}` : `trễ ${txt}`
+}
+
+// Giá trị cho <input type="datetime-local"> theo giờ địa phương
+export function toLocalInput(v) {
+  const d = v ? new Date(v) : new Date()
+  const pad = (n) => String(n).padStart(2, '0')
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+}
+
+export function fmtSize(b) {
+  if (!b) return ''
+  if (b < 1024) return `${b} B`
+  if (b < 1048576) return `${(b / 1024).toFixed(0)} KB`
+  return `${(b / 1048576).toFixed(1)} MB`
+}
+
+export function normalize(s) {
+  return (s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd').replace(/Đ/g, 'D').toLowerCase()
+}
+
+export function safeFileName(name) {
+  const dot = name.lastIndexOf('.')
+  const base = dot > 0 ? name.slice(0, dot) : name
+  const ext = dot > 0 ? name.slice(dot) : ''
+  return (normalize(base).replace(/[^a-z0-9_-]+/g, '_').slice(0, 60) || 'tep') + ext.toLowerCase()
+}
+
+export function errMsg(e) {
+  return e?.message || String(e)
+}
+
+export function downloadCSV(filename, rows) {
+  const esc = (v) => {
+    const s = v == null ? '' : String(v)
+    return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s
+  }
+  const csv = '\uFEFF' + rows.map((r) => r.map(esc).join(',')).join('\n')
+  const blob = new Blob([csv], { type: 'text/csv;charset=utf-8' })
+  const a = document.createElement('a')
+  a.href = URL.createObjectURL(blob)
+  a.download = filename
+  a.click()
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}

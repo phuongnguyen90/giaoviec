@@ -1,0 +1,34 @@
+import { Navigate, Route, Routes } from 'react-router-dom'
+import { useApp } from './lib/store'
+import { canAssign } from './lib/utils'
+import Layout from './components/Layout'
+import Login from './pages/Login'
+import Pending from './pages/Pending'
+import MyTasks from './pages/MyTasks'
+import Board from './pages/Board'
+import TaskForm from './pages/TaskForm'
+import Stats from './pages/Stats'
+import Admin from './pages/Admin'
+import Profile from './pages/Profile'
+
+export default function App() {
+  const { session, me } = useApp()
+  if (session === undefined || (session && me === null)) return <div className="splash"><span className="spinner" /></div>
+  if (!session) return <Login />
+  if (!me?.active) return <Pending />
+  const manager = canAssign(me)
+  return (
+    <Routes>
+      <Route element={<Layout />}>
+        <Route index element={<MyTasks />} />
+        {manager && <Route path="bang-viec" element={<Board />} />}
+        {manager && <Route path="giao-viec" element={<TaskForm />} />}
+        {manager && <Route path="giao-viec/:id" element={<TaskForm />} />}
+        {manager && <Route path="thong-ke" element={<Stats />} />}
+        {me.is_admin && <Route path="quan-tri" element={<Admin />} />}
+        <Route path="ho-so" element={<Profile />} />
+        <Route path="*" element={<Navigate to="/" replace />} />
+      </Route>
+    </Routes>
+  )
+}

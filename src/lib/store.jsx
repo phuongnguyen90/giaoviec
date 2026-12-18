@@ -1,0 +1,129 @@
+import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react'
+import { supabase, BUCKET } from './supabase'
+import { safeFileName } from './utils'
+
+const Ctx = createContext(null)
+export const useApp = () => useContext(Ctx)
+
+export function AppProvider({ children }) {
+  const [session, setSession] = useState(undefined) // undefined = đang tải
+  const [me, setMe] = useState(null)
+  const [profiles, setProfiles] = useState([])
+  const [tasks, setTasks] = useState([])
+  const [loading, setLoading] = useState(false)
+  const [toast, setToast] = useState(null)
+
+  useEffect(() => {
+    supabase.auth.getSession().then(({ data }) => setSession(data.session))
+    const { data } = supabase.auth.onAuthStateChange((_e, s) => setSession(s))
+    return () => data.subscription.unsubscribe()
+  }, [])
+
+  const notify = useCallback((msg, type = 'ok') => {
+    const id = Date.now() + Math.random()
+    setToast({ msg, type, id })
+    setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 3800)
+  }, [])
+
+  const loadAll = useCallback(async () => {
+    if (!session) {
+      setMe(null); setProfiles([]); setTasks([])
+      return
+    }
+    setLoading(true)
+    const uid = session.user.id
+    const { data: mine } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
+    setMe(mine || { id: uid, email: session.user.email, full_name: '', active: false })
+    if (mine?.active) {
+      const [p, t] = await Promise.all([
+        supabase.from('profiles').select('*').order('full_name'),
+        supabase.from('tasks').select('*, task_assignees(*), evidences(*)').order('deadline', { ascending: true }),
+      ])
+      if (p.error) notify(p.error.message, 'err')
+      if (t.error) notify(t.error.message, 'err')
+      setProfiles(p.data || [])
+      setTasks(t.data || [])
+    }
+    setLoading(false)
+  }, [session, notify])
+
+  useEffect(() => { loadAll() }, [loadAll])
+
+  // Tự làm mới khi quay lại tab và mỗi 2 phút
+  useEffect(() => {
+    if (!session) return
+    const onFocus = () => document.visibilityState === 'visible' && loadAll()
+    document.addEventListener('visibilitychange', onFocus)
+    const iv = setInterval(loadAll, 120000)
+    return () => { document.removeEventListener('visibilitychange', onFocus); clearInterval(iv) }
+  }, [session, loadAll])
+
+  const byId = useMemo(() => Object.fromEntries(profiles.map((p) => [p.id, p])), [profiles])
+  const activeProfiles = useMemo(() => profiles.filter((p) => p.active), [profiles])
+
+  // ---- Thao tác ----
+  const setDone = useCallback(async (taskId, done) => {
+    const { error } = await supabase.from('task_assignees')
+      .update({ done_at: done ? new Date().toISOString() : null })
+      .eq('task_id', taskId).eq('user_id', session.user.id)
+    if (error) return notify(error.message, 'err')
+    notify(done ? 'Đã đánh dấu hoàn thành' : 'Đã bỏ đánh dấu hoàn thành')
+    loadAll()
+  }, [session, loadAll, notify])
+
+  const saveNote = useCallback(async (taskId, note) => {
+    const { error } = await supabase.from('task_assignees').update({ note })
+      .eq('task_id', taskId).eq('user_id', session.user.id)
+    if (error) return notify(error.message, 'err')
+    notify('Đã lưu ghi chú')
+    loadAll()
+  }, [session, loadAll, notify])
+
+  const uploadEvidence = useCallback(async (taskId, files) => {
+    const uid = session.user.id
+    for (const f of files) {
+      if (f.size > 20 * 1048576) { notify(`Tệp "${f.name}" vượt quá 20 MB`, 'err'); continue }
+      const path = `${taskId}/${uid}/${Date.now()}_${safeFileName(f.name)}`
+      const up = await supabase.storage.from(BUCKET).upload(path, f, { upsert: false })
+      if (up.error) { notify(up.error.message, 'err'); continue }
+      const { error } = await supabase.from('evidences')
+        .insert({ task_id: taskId, user_id: uid, path, name: f.name, size: f.size })
+      if (error) {
+        await supabase.storage.from(BUCKET).remove([path])
+        notify(error.message, 'err')
+      }
+    }
+    notify('Đã tải minh chứng — việc được tự động đánh dấu hoàn thành')
+    loadAll()
+  }, [session, loadAll, notify])
+
+  const deleteEvidence = useCallback(async (ev) => {
+    const { error } = await supabase.from('evidences').delete().eq('id', ev.id)
+    if (error) return notify(error.message, 'err')
+    await supabase.storage.from(BUCKET).remove([ev.path])
+    notify('Đã xóa minh chứng')
+    loadAll()
+  }, [loadAll, notify])
+
+  const openEvidence = useCallback(async (ev) => {
+    const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(ev.path, 300, { download: ev.name })
+    if (error) return notify(error.message, 'err')
+    window.open(data.signedUrl, '_blank', 'noopener')
+  }, [notify])
+
+  const deleteTask = useCallback(async (task) => {
+    const paths = (task.evidences || []).map((e) => e.path)
+    if (paths.length) await supabase.storage.from(BUCKET).remove(paths)
+    const { error } = await supabase.from('tasks').delete().eq('id', task.id)
+    if (error) return notify(error.message, 'err')
+    notify('Đã xóa việc')
+    loadAll()
+  }, [loadAll, notify])
+
+  const value = {
+    session, me, profiles, activeProfiles, byId, tasks, loading, toast,
+    reload: loadAll, notify, setDone, saveNote, uploadEvidence, deleteEvidence, openEvidence, deleteTask,
+    signOut: () => supabase.auth.signOut(),
+  }
+  return <Ctx.Provider value={value}>{children}</Ctx.Provider>
+}
