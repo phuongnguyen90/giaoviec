@@ -90,7 +90,7 @@ export default async function handler(req, res) {
 
     const html = `<div style="font-family:Arial,sans-serif;color:#15302a;max-width:720px">
       <div style="background:#1b5e4f;color:#fff;padding:14px 18px;border-radius:10px 10px 0 0">
-        <div style="font-size:12px;opacity:.8">GIAO VIỆC KHOA CÔNG NGHỆ THÔNG TIN</div>
+        <div style="font-size:12px;opacity:.8">QUẢN LÝ CÔNG VIỆC NỘI BỘ KHOA CÔNG NGHỆ THÔNG TIN</div>
         <div style="font-size:17px;font-weight:700;margin-top:4px">${esc(task.title)}</div></div>
       <div style="border:1px solid #dcebe5;border-top:0;padding:16px 18px;border-radius:0 0 10px 10px">
         <p>Kính gửi ${esc(name(creator))},</p>
@@ -103,7 +103,7 @@ export default async function handler(req, res) {
         ${links.length ? `<p>Minh chứng quá lớn để đính kèm, tải tại các liên kết sau (hiệu lực 7 ngày):</p><ul>${links.join('')}</ul>` : ''}
         ${!files.length ? '<p>Không có tệp minh chứng.</p>' : ''}
         <p><a href="${appUrl}" style="background:#1b5e4f;color:#fff;padding:8px 14px;border-radius:8px;text-decoration:none">Mở hệ thống giao việc</a></p>
-        <p style="font-size:12px;color:#6b857e">Email gửi tự động từ hệ thống Giao việc Khoa CNTT – Trường Đại học Phạm Văn Đồng.</p>
+        <p style="font-size:12px;color:#6b857e">Email gửi tự động từ hệ thống Quản lý công việc nội bộ Khoa CNTT – Trường Đại học Phạm Văn Đồng.</p>
       </div></div>`
 
     const transporter = nodemailer.createTransport({
@@ -111,7 +111,7 @@ export default async function handler(req, res) {
       auth: { user: process.env.GMAIL_USER, pass: process.env.GMAIL_APP_PASSWORD },
     })
     await transporter.sendMail({
-      from: `"Giao việc Khoa CNTT" <${process.env.GMAIL_USER}>`,
+      from: `"Quản lý công việc nội bộ Khoa CNTT" <${process.env.GMAIL_USER}>`,
       to: creator.email,
       replyTo: P[me]?.email,
       subject,

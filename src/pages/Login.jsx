@@ -42,7 +42,7 @@ export default function Login() {
         <div className="auth-brand">
           <img src="/favicon.svg" alt="" width="40" height="40" />
           <div>
-            <h1>Giao việc Khoa CNTT</h1>
+            <h1>Quản lý công việc nội bộ Khoa CNTT</h1>
             <p className="muted">Trường Đại học Phạm Văn Đồng</p>
           </div>
         </div>

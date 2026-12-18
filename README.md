@@ -1,4 +1,4 @@
-# Hệ thống giao việc – Khoa Công nghệ thông tin, Trường Đại học Phạm Văn Đồng
+# Quản lý công việc nội bộ Khoa CNTT – Trường Đại học Phạm Văn Đồng
 
 Ứng dụng web giao và theo dõi công việc trong Khoa: React (Vite) + Supabase (CSDL PostgreSQL, đăng nhập, lưu tệp minh chứng) + Vercel (triển khai), mã nguồn quản lý trên GitHub. Toàn bộ dùng gói miễn phí.
 

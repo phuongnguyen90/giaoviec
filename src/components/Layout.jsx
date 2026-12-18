@@ -46,7 +46,7 @@ export default function Layout() {
         <div className="brand">
           <img src="/favicon.svg" alt="" width="34" height="34" />
           <div>
-            <div className="brand-title">Giao việc Khoa CNTT</div>
+            <div className="brand-title">Quản lý công việc nội bộ<span className="tb-long"> Khoa CNTT</span></div>
             <div className="brand-sub">Trường Đại học Phạm Văn Đồng</div>
           </div>
         </div>
