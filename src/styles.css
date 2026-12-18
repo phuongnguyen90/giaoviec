@@ -595,3 +595,19 @@ kbd { display: inline-block; font: 600 11.5px ui-monospace, monospace; backgroun
 .lightbox { position: fixed; inset: 0; background: rgba(8, 20, 16, .82); z-index: 200; display: grid; place-items: center; padding: 20px; cursor: zoom-out; }
 .lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
 @media (max-width: 640px) { .shot-hint { display: none; } }
+
+/* Duyệt kết quả theo đầu việc */
+.rv-tasks { display: flex; flex-direction: column; gap: 10px; }
+.rv-task { background: #fff; border: 1px solid var(--line); border-left: 4px solid #8a63bd; border-radius: var(--radius); box-shadow: var(--shadow-sm); overflow: hidden; }
+.rv-task-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; padding: 9px 12px; background: #faf7fd; border-bottom: 1px solid var(--line-2); }
+.rv-task-head .link { text-align: left; font-size: 14px; }
+.rv-count { font-size: 12px; color: var(--muted); white-space: nowrap; }
+.rv-count b { color: var(--ink); } .rv-count .c-wait { color: #6b3fa0; } .rv-count .c-ok { color: var(--green); } .rv-count .c-ret { color: var(--red); }
+.rv-row { display: grid; grid-template-columns: minmax(200px, 1.1fr) minmax(0, 2fr) auto; gap: 10px; align-items: center; padding: 6px 12px; border-bottom: 1px solid var(--line-2); font-size: 13px; }
+.rv-row:last-child { border-bottom: none; }
+.rv-person { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.rv-files { display: flex; gap: 4px 10px; flex-wrap: wrap; align-items: center; min-width: 0; }
+.rv-files .link { max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rv-act { display: flex; gap: 5px; align-items: center; justify-content: flex-end; }
+.rv-act .input { width: 190px; }
+@media (max-width: 760px) { .rv-row { grid-template-columns: 1fr; gap: 4px; } .rv-act { justify-content: flex-start; } .rv-act .input { flex: 1; width: auto; } }

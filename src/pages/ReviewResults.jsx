@@ -6,6 +6,14 @@ import TaskDetail from '../components/TaskDetail'
 import { displayName, effDeadline, fmtDateTime, fmtSize, normalize } from '../lib/utils'
 
 // Người giao việc duyệt kết quả của các việc "Cần duyệt kết quả": Đạt hoặc Trả lại kèm lý do
+// Gom theo đầu việc; việc có bài nộp mới nhất lên trước
+function groupByTask(rows) {
+  const m = new Map()
+  rows.forEach((r) => { if (!m.has(r.t.id)) m.set(r.t.id, { t: r.t, items: [] }); m.get(r.t.id).items.push(r) })
+  const last = (g) => Math.max(...g.items.map(({ a }) => new Date(a.done_at).getTime()))
+  return [...m.values()].sort((x, y) => last(y) - last(x))
+}
+
 export default function ReviewResults() {
   const { me, tasks, byId, openEvidence, reload, notify } = useApp()
   const [tab, setTab] = useState('wait')
@@ -33,13 +41,22 @@ export default function ReviewResults() {
     reload()
   }
 
+  const actMany = async (t, list) => {
+    if (!confirm(`Duyệt Đạt cho ${list.length} người của việc "${t.title}"?`)) return
+    setBusy(t.id)
+    const { error } = await supabase.rpc('review_result', { p_task: t.id, p_users: list.map((a) => a.user_id), p_ok: true, p_note: '' })
+    setBusy('')
+    if (error) return notify(error.message, 'err')
+    notify(`Đã duyệt Đạt ${list.length} kết quả`); reload()
+  }
+
   return (
     <div>
       <div className="page-head"><h2 className="page-title">Duyệt kết quả công việc</h2></div>
       <p className="muted small" style={{ marginTop: -6 }}>Dành cho việc bạn giao có bật "Cần duyệt kết quả". Đạt ⇒ hoàn thành. Trả lại ⇒ người thực hiện thấy lý do, sửa và nộp lại.</p>
       <div className="toolbar">
         <div className="seg-sm">
-          <button className={tab === 'wait' ? 'on' : ''} onClick={() => setTab('wait')}>Chờ duyệt ({wait.length})</button>
+          <button className={tab === 'wait' ? 'on' : ''} onClick={() => setTab('wait')}>Chờ duyệt ({wait.length} người · {new Set(wait.map((x) => x.t.id)).size} việc)</button>
           <button className={tab === 'done' ? 'on' : ''} onClick={() => setTab('done')}>Đã xử lý ({done.length})</button>
           <button className={tab === 'not' ? 'on' : ''} onClick={() => setTab('not')}>Chưa nộp ({notYet.length})</button>
         </div>
@@ -47,25 +64,53 @@ export default function ReviewResults() {
       </div>
 
       {tab === 'wait' && (wait.length === 0 ? <Empty>Không có kết quả nào chờ duyệt.</Empty> : (
-        <div className="review-grid">{wait.map(({ t, a }) => {
-          const files = (t.evidences || []).filter((e) => e.user_id === a.user_id)
-          const late = new Date(a.done_at) > new Date(effDeadline(t, a))
-          const k = t.id + a.user_id
+        <div className="rv-tasks">{groupByTask(wait).map(({ t, items }) => {
+          const all = t.task_assignees
+          const nOk = all.filter((a) => a.review_status === 'approved').length
+          const nRet = all.filter((a) => !a.done_at && a.review_status === 'returned').length
+          const nNot = all.filter((a) => !a.done_at && a.review_status !== 'returned').length
           return (
-            <article key={k} className="rv-card">
-              <div className="rv-head">
+            <section key={t.id} className="rv-task">
+              <header className="rv-task-head">
                 <button className="link strong" onClick={() => setOpenId(t.id)}>{t.title}</button>
-                {a.return_count > 0 && <span className="tag tag-sm">Nộp lại lần {a.return_count}</span>}
-              </div>
-              <div className="rv-who"><b>{displayName(byId[a.user_id])}</b> · nộp {fmtDateTime(a.done_at)} {late ? <span className="badge st-late">Trễ hạn</span> : <span className="badge st-done">Đúng hạn</span>}</div>
-              <ul className="files">{files.map((f) => <li key={f.id}><button className="link" onClick={() => openEvidence(f)}>📎 {f.name}</button> <span className="muted small">{fmtSize(f.size)}</span></li>)}</ul>
-              {a.note && <div className="muted small">Ghi chú: “{a.note}”</div>}
-              <textarea className="input" rows={2} placeholder="Nhận xét / lý do trả lại (bắt buộc khi trả lại)" value={reason[k] || ''} onChange={(e) => setReason({ ...reason, [k]: e.target.value })} />
-              <div className="rv-actions">
-                <button className="btn btn-sm btn-danger-ghost" disabled={busy === k} onClick={() => act(t, a, false)}>↩ Trả lại</button>
-                <button className="btn btn-sm btn-primary" disabled={busy === k} onClick={() => act(t, a, true)}>✓ Đạt</button>
-              </div>
-            </article>
+                <span className="muted small nowrap">hạn {fmtDateTime(t.deadline)}</span>
+                <span className="spacer" />
+                <span className="rv-count"><b className="c-wait">{items.length}</b> chờ · <b className="c-ok">{nOk}</b> đạt · <b className="c-ret">{nRet}</b> trả lại · <b>{nNot}</b> chưa nộp</span>
+                <button className="btn btn-xs btn-primary" disabled={!!busy} onClick={() => actMany(t, items.map(({ a }) => a))}>✓ Đạt tất cả {items.length}</button>
+              </header>
+              <div className="rv-rows">{items.map(({ a }) => {
+                const files = (t.evidences || []).filter((e) => e.user_id === a.user_id)
+                const late = new Date(a.done_at) > new Date(effDeadline(t, a))
+                const k = t.id + a.user_id
+                return (
+                  <div key={k} className="rv-row">
+                    <div className="rv-person">
+                      <b>{displayName(byId[a.user_id])}</b>
+                      <span className="muted small">{fmtDateTime(a.done_at)}</span>
+                      {late && <span className="badge st-late">Trễ</span>}
+                      {a.return_count > 0 && <span className="tag tag-sm">Nộp lại {a.return_count}</span>}
+                    </div>
+                    <div className="rv-files">
+                      {files.map((f) => <button key={f.id} className="link small" onClick={() => openEvidence(f)} title={fmtSize(f.size)}>📎 {f.name}</button>)}
+                      {a.note && <span className="muted small">“{a.note}”</span>}
+                    </div>
+                    <div className="rv-act">
+                      {k in reason
+                        ? <>
+                          <input className="input input-sm" autoFocus placeholder="Lý do trả lại…" value={reason[k]} onChange={(e) => setReason({ ...reason, [k]: e.target.value })}
+                            onKeyDown={(e) => e.key === 'Enter' && act(t, a, false)} />
+                          <button className="btn btn-xs btn-danger" disabled={busy === k} onClick={() => act(t, a, false)}>Gửi</button>
+                          <button className="btn btn-xs btn-ghost" onClick={() => { const x = { ...reason }; delete x[k]; setReason(x) }}>✕</button>
+                        </>
+                        : <>
+                          <button className="btn btn-xs btn-danger-ghost" onClick={() => setReason({ ...reason, [k]: '' })}>↩ Trả lại</button>
+                          <button className="btn btn-xs btn-primary" disabled={busy === k} onClick={() => act(t, a, true)}>✓ Đạt</button>
+                        </>}
+                    </div>
+                  </div>
+                )
+              })}</div>
+            </section>
           )
         })}</div>
       ))}
