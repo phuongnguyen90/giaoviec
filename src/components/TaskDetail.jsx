@@ -33,13 +33,15 @@ export default function TaskDetail({ task, onClose }) {
   const creator = byId[task.created_by]
   const isCreator = task.created_by === me.id || me.is_admin
   // Người được giao chỉ thấy phần của mình; danh sách mọi người chỉ hiện cho người giao (hoặc khi tự mở xem)
-  const showAll = isCreator
   const mine = task.task_assignees.find((a) => a.user_id === me.id)
+  // Người phụ trách chính: thấy tình hình cả nhóm để đôn đốc, báo cáo
+  const showAll = isCreator || !!mine?.is_lead
+  const leads = task.task_assignees.filter((a) => a.is_lead)
   const reqs = extensions.filter((x) => x.task_id === task.id)
   const pendingReqs = reqs.filter((x) => x.status === 'pending')
   const myPending = pendingReqs.find((x) => x.user_id === me.id)
   const myLast = reqs.find((x) => x.user_id === me.id && x.status !== 'pending')
-  const rows = [...task.task_assignees].sort((a, b) =>
+  const rows = [...task.task_assignees].sort((a, b) => Number(!!b.is_lead) - Number(!!a.is_lead) ||
     Number(isDone(task, a)) - Number(isDone(task, b)) || displayName(byId[a.user_id]).localeCompare(displayName(byId[b.user_id]), 'vi'))
   const overdueIds = task.task_assignees.filter((a) => personStatus(task, a) === 'overdue').map((a) => a.user_id)
 
@@ -61,6 +63,7 @@ export default function TaskDetail({ task, onClose }) {
       {rvFor && <ReviewModal task={task} a={rvFor} onClose={() => setRvFor(null)} />}
       <div className="detail-meta">
         <div><span className="muted">Giao bởi:</span> {displayName(creator)} <span className="tag tag-role">{roleName(task.assigned_as)}</span></div>
+        {leads.length > 0 && <div><span className="muted">Phụ trách chính:</span> <b>{leads.map((a) => displayName(byId[a.user_id])).join(', ')}</b> <span className="muted small">(đôn đốc, báo cáo kết quả)</span></div>}
         <div><span className="muted">Hạn chót chung:</span> <b>{fmtDateTime(task.deadline)}</b> <span className="muted">({relativeDeadline(task.deadline)})</span></div>
         <div><span className="muted">Ngày giao:</span> {fmtDateTime(task.created_at)}</div>
         <div><span className="muted">Minh chứng:</span> {task.requires_evidence ? 'Bắt buộc' : 'Không bắt buộc'}{task.requires_approval && <span className="tag tag-review" style={{ marginLeft: 6 }}>Cần duyệt kết quả</span>}</div>
@@ -83,6 +86,7 @@ export default function TaskDetail({ task, onClose }) {
         <div className="panel" style={{ marginTop: 12, marginBottom: 0, padding: 12, background: 'var(--mint-25)' }}>
           <div className="row-gap">
             <b>Phần của bạn</b>
+            {mine.is_lead && <span className="lead-tag">★ Bạn phụ trách chính — đôn đốc {task.task_assignees.length - 1} thành viên, báo cáo kết quả</span>}
             <StatusBadge status={personStatus(task, mine)} />
             {mine.extended_deadline && <span className="tag tag-role">Đã gia hạn đến {fmtDateTime(mine.extended_deadline)}</span>}
             <span className="spacer" />
@@ -157,7 +161,7 @@ export default function TaskDetail({ task, onClose }) {
               const files = (task.evidences || []).filter((e) => e.user_id === a.user_id)
               return (
                 <tr key={a.user_id} className={isDone(task, a) ? 'row-done' : ''}>
-                  <td className={isDone(task, a) ? 'strike strong' : 'strong'}>{displayName(p)}</td>
+                  <td className={isDone(task, a) ? 'strike strong' : 'strong'}>{a.is_lead && <span className="lead-tag" title="Phụ trách chính">★ Phụ trách</span>}{displayName(p)}</td>
                   <td data-l="Bộ môn">{p?.department || '—'}</td>
                   <td><StatusBadge status={personStatus(task, a)} /></td>
                   <td data-l="Hạn" className="nowrap small">{fmtDateTime(effDeadline(task, a))}{a.extended_deadline && <div><span className="tag tag-role tag-sm">Đã gia hạn</span></div>}</td>

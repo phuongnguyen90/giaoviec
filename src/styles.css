@@ -878,3 +878,11 @@ body { background: linear-gradient(170deg, #e9f8f1 0%, #f4fcf9 45%, #eefaf5 100%
 .er-row:hover { background: #efe8ff; }
 .er-when { min-width: 82px; font-size: 12px; font-weight: 700; color: #7b55d6; }
 .er-hot .er-when { color: #fff; background: #7b55d6; border-radius: 99px; padding: 1px 8px; text-align: center; animation: blink-soft 1.6s ease-in-out infinite; }
+
+/* Người phụ trách chính */
+.chip-xs .star { opacity: .55; font-size: 11px; padding: 0 2px 0 0; color: #b07a12; }
+.chip-xs .star:hover { opacity: 1; }
+.chip-lead { background: #fff1d6 !important; border-color: #e6bf6a !important; color: #7a4d00 !important; font-weight: 600; }
+.chip-lead .star { opacity: 1; }
+.lead-hint { font-size: 12px; color: #7a6a4a; margin-top: 4px; }
+.lead-tag { display: inline-block; font-size: 11px; font-weight: 700; color: #8a5a00; background: #fff1d6; border: 1px solid #f0d39a; border-radius: 99px; padding: 0 7px; margin-right: 6px; }

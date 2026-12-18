@@ -32,6 +32,7 @@ export default function TaskForm({ embedded }) {
   const [showAllSel, setShowAllSel] = useState(false)
   const [assignedAs, setAssignedAs] = useState(roles.find((r) => r !== 'admin') || roles[0])
   const [selected, setSelected] = useState([])
+  const [leads, setLeads] = useState([])
   const [busy, setBusy] = useState(false)
   const [reportMode, setReportMode] = useState('all')
   const [doc, setDoc] = useState(null)
@@ -63,6 +64,7 @@ export default function TaskForm({ embedded }) {
       setTouched({ ev: true, ap: true })
       setAssignedAs(editing.assigned_as)
       setSelected(editing.task_assignees.map((a) => a.user_id))
+      setLeads(editing.task_assignees.filter((a) => a.is_lead).map((a) => a.user_id))
     }
   }, [editing?.id]) // eslint-disable-line
 
@@ -73,7 +75,8 @@ export default function TaskForm({ embedded }) {
     setSelected(allIn ? selected.filter((i) => !ids.includes(i)) : [...new Set([...selected, ...ids])])
   }
   const add = (pid) => !sel.has(pid) && setSelected([...selected, pid])
-  const remove = (pid) => setSelected(selected.filter((i) => i !== pid))
+  const remove = (pid) => { setSelected(selected.filter((i) => i !== pid)); setLeads((l) => l.filter((i) => i !== pid)) }
+  const toggleLead = (pid) => setLeads((l) => (l.includes(pid) ? l.filter((i) => i !== pid) : [...l, pid]))
 
   const shiftDeadline = (days) => setDeadline(defaultDeadline(days))
 
@@ -96,6 +99,8 @@ export default function TaskForm({ embedded }) {
     if (!error) {
       const tid = editing ? editing.id : res.data
       await supabase.rpc('task_set_extra', { p_id: tid, p_report_mode: reportMode, p_document: doc?.id || null })
+      const lead = leads.filter((i) => selected.includes(i))
+      if (lead.length || editing) await supabase.rpc('task_set_leads', { p_task: tid, p_users: lead })
       if (requiresApproval !== !!editing?.requires_approval) await supabase.rpc('task_set_approval', { p_id: tid, p_on: requiresApproval })
       if (shots.length) { try { await attachToTasks([tid], shots) } catch (err) { notify('Đã giao việc nhưng chưa tải được ảnh đính kèm: ' + err.message, 'err') } }
     }
@@ -110,6 +115,8 @@ export default function TaskForm({ embedded }) {
     return <div className="empty">Không tìm thấy việc hoặc bạn không có quyền sửa.</div>
 
   const byIdLocal = Object.fromEntries(activeProfiles.map((p) => [p.id, p]))
+  const suggestLeads = selected.length > 1 && !leads.length ? selected.map((i) => byIdLocal[i]).filter((p) => p && p.id !== me.id && (p.is_head || p.is_dean)).slice(0, 3) : []
+  const ordered = [...leads.filter((i) => selected.includes(i)), ...selected.filter((i) => !leads.includes(i))]
 
   const setEv = (v) => { setRequiresEvidence(v); if (!v) setRequiresApproval(false); setTouched((x) => ({ ...x, ev: true })) }
   const setAp = (v) => { setRequiresApproval(v); if (v) setRequiresEvidence(true); setTouched((x) => ({ ...x, ap: true, ev: x.ev || v })) }
@@ -142,11 +149,13 @@ export default function TaskForm({ embedded }) {
           <MentionPicker profiles={activeProfiles} selected={sel} onAdd={add} />
           <div className="selected-list sel-compact">
             {selected.length === 0 && <span className="muted small">Chưa chọn ai — gõ tên hoặc bấm nhóm nhanh ở trên.</span>}
-            {(showAllSel ? selected : selected.slice(0, 14)).map((pid) => {
+            {(showAllSel ? ordered : ordered.slice(0, 14)).map((pid) => {
               const p = byIdLocal[pid]
               const done = editing?.task_assignees.find((a) => a.user_id === pid)?.done_at
+              const lead = leads.includes(pid)
               return (
-                <span key={pid} className={`chip chip-sel chip-xs ${done ? 'chip-done' : ''}`} title={`${displayName(p)}${p?.department ? ' · BM ' + p.department : ''}${done ? ' — đã hoàn thành' : ''}`}>
+                <span key={pid} className={`chip chip-sel chip-xs ${done ? 'chip-done' : ''} ${lead ? 'chip-lead' : ''}`} title={`${displayName(p)}${p?.department ? ' · BM ' + p.department : ''}${done ? ' — đã hoàn thành' : ''}${lead ? ' — phụ trách chính' : ''}`}>
+                  <button type="button" className="star" onClick={() => toggleLead(pid)} aria-label="Phụ trách chính" title={lead ? 'Bỏ phụ trách chính' : 'Chọn làm phụ trách chính (đôn đốc, báo cáo)'}>{lead ? '★' : '☆'}</button>
                   {shortName(p)}
                   <button type="button" onClick={() => remove(pid)} aria-label="Bỏ">✕</button>
                 </span>
@@ -155,6 +164,13 @@ export default function TaskForm({ embedded }) {
             {selected.length > 14 && <button type="button" className="link small" onClick={() => setShowAllSel(!showAllSel)}>{showAllSel ? 'thu gọn' : `+${selected.length - 14} người`}</button>}
             {selected.length > 0 && <button type="button" className="link small muted" onClick={() => setSelected([])}>bỏ chọn tất cả</button>}
           </div>
+          {selected.length > 1 && (
+            <div className="lead-hint">
+              {leads.length ? <>★ Phụ trách chính: <b>{leads.filter((i) => selected.includes(i)).map((i) => shortName(byIdLocal[i])).join(', ')}</b> — đôn đốc các thành viên, báo cáo kết quả; người còn lại thực hiện.</>
+                : <>Giao phân cấp? Bấm <b>☆</b> trên tên để chọn người phụ trách chính (đôn đốc, báo cáo kết quả).</>}
+              {suggestLeads.map((p) => <button type="button" key={p.id} className="link small" style={{ marginLeft: 8 }} onClick={() => toggleLead(p.id)}>☆ {shortName(p)} ({p.is_dean ? 'Lãnh đạo khoa' : 'Trưởng BM'})</button>)}
+            </div>
+          )}
         </div>
 
         <div className="key-row">

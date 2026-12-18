@@ -68,6 +68,8 @@ function TaskRow({ t, st, mode, onOpen }) {
         <div className="trow-title" title={t.title}>{t.title}</div>
         <div className="trow-meta">
           <span>{roleName(t.assigned_as)}<span className="tm-hide"> · {shortName(byId[t.created_by])}</span></span>
+          {mode === 'mine' && mine?.is_lead && <span className="lead-tag">★ Phụ trách chính</span>}
+          {mode !== 'mine' && t.task_assignees.some((a) => a.is_lead) && <span className="tm-hide">★ {t.task_assignees.filter((a) => a.is_lead).map((a) => shortName(byId[a.user_id])).join(', ')}</span>}
           {t.requires_evidence && <span className="tag">Minh chứng</span>}
           {t.requires_approval && <span className="tag tag-review">Cần duyệt</span>}
           {t.task_files?.length > 0 && <span className="tag" title="Có ảnh/tệp đính kèm">🖼 {t.task_files.length}</span>}
