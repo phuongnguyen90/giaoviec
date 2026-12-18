@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase'
 import { QUICK_GROUPS } from '../lib/constants'
 import { DOC_TYPES, extractPdfMeta, extractPdfRows, sha256 } from '../lib/pdfmeta'
 import { parseExamFile } from '../lib/exam'
-import { displayName, fmtSize, roleName, toLocalInput, userRoles } from '../lib/utils'
+import { displayName, fmtSize, roleName, toLocalInput, userRoles, issuableUnits, ISSUING_UNITS } from '../lib/utils'
 
 const DOCS = 'docs'
 const MODES = [['notify', 'Chỉ thông báo'], ['task', 'Kèm giao việc'], ['exam', 'Lịch coi thi']]
@@ -49,7 +49,13 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
   function base(x) {
     return { doc_type: '', number: '', issued_date: '', issuer: '', summary: '', external_url: '', audience: ['all'], people: [],
       require_ack: false, due_date: '', mode: 'notify', deadline: plusDays(7), requires_evidence: false, report_mode: 'all',
-      role: defRole, duration: 120, slots: [], ...x }
+      role: defRole, duration: 120, slots: [], unit: '', ...x }
+  }
+  const units = issuableUnits(me)
+  const [peek, setPeek] = useState({})
+  const loadPeek = async (unit, type) => {
+    const { data } = await supabase.rpc('peek_doc_number', { p_unit: unit, p_type: type || '', p_kind: 'vb' })
+    if (data) setPeek((x) => ({ ...x, [`${unit}|${type || ''}`]: data }))
   }
   const upd = (k, patch) => setItems((s) => ({ ...s, [k]: { ...s[k], ...patch } }))
   const updSlot = (k, key, patch) => setItems((s) => ({ ...s, [k]: { ...s[k], slots: s[k].slots.map((x) => (x.key === key ? { ...x, ...patch } : x)) } }))
@@ -82,14 +88,17 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
       }
     }
     const ins = await supabase.from('documents').insert({
-      doc_type: it.doc_type || '', number: it.number || '', issued_date: it.issued_date || null, issuer: it.issuer || '',
+      doc_type: it.doc_type || '', number: it.unit ? '' : (it.number || ''), issued_date: it.issued_date || null, issuer: it.issuer || '',
+      issuing_unit: it.unit || null,
       summary: it.summary.trim(), excerpt: (it.excerpt || '').slice(0, 2500), file_path, file_hash: it.hash || null, file_name, file_size,
       external_url: it.external_url || '', audience: it.mode === 'exam' ? ['exam'] : it.audience, recipients,
       require_ack: it.require_ack, due_date: it.due_date || (it.mode === 'task' ? it.deadline.slice(0, 10) : null), created_by: me.id,
-    }).select('id').single()
+    }).select('id, number').single()
     if (ins.error) { notify(ins.error.message, 'err'); return false }
     const docId = ins.data.id
-    const ref = `${it.doc_type || 'Văn bản'}${it.number ? ' số ' + it.number : ''}`
+    const num = ins.data.number || it.number
+    if (it.unit) notify(`Đã cấp số văn bản: ${num}`)
+    const ref = `${it.doc_type || 'Văn bản'}${num ? ' số ' + num : ''}`
 
     const mk = async (title, description, deadline, people, req, report) => {
       const r = await supabase.rpc('create_task', { p_title: title.slice(0, 200), p_description: description, p_deadline: deadline,
@@ -147,11 +156,22 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
               <div className="seg-sm">{MODES.map(([k, l]) => <button key={k} className={it.mode === k ? 'on' : ''} onClick={() => upd(d.key, { mode: k })}>{l}</button>)}</div>
               <button className="link danger" onClick={() => remove(d.key)}>bỏ</button>
             </div>
+            {units.length > 0 && (
+              <div className="row-gap small" style={{ marginTop: 6 }}>
+                <span className="muted">Nguồn văn bản:</span>
+                <div className="seg-sm">
+                  <button className={!it.unit ? 'on' : ''} onClick={() => upd(d.key, { unit: '' })}>Văn bản nhận (giữ số gốc)</button>
+                  {units.map((u) => <button key={u} className={it.unit === u ? 'on' : ''} onClick={() => { upd(d.key, { unit: u, issuer: ISSUING_UNITS[u].toUpperCase() }); loadPeek(u, it.doc_type) }}>{ISSUING_UNITS[u]} ban hành — tự cấp số</button>)}
+                </div>
+              </div>
+            )}
             <div className="draft-grid">
-              <select className="input input-sm" value={it.doc_type} onChange={(e) => upd(d.key, { doc_type: e.target.value })}>
+              <select className="input input-sm" value={it.doc_type} onChange={(e) => { upd(d.key, { doc_type: e.target.value }); if (it.unit) loadPeek(it.unit, e.target.value) }}>
                 <option value="">Loại…</option>{DOC_TYPES.map((t) => <option key={t}>{t}</option>)}
               </select>
-              <input className="input input-sm no-cap" placeholder="Số hiệu" value={it.number} onChange={(e) => upd(d.key, { number: e.target.value })} />
+              {it.unit
+                ? <div className="input input-sm auto-no" title="Số do hệ thống tự cấp theo thứ tự trong năm khi phát hành">Số tự cấp: <b>{peek[`${it.unit}|${it.doc_type}`] || '…'}</b></div>
+                : <input className="input input-sm no-cap" placeholder="Số hiệu" value={it.number} onChange={(e) => upd(d.key, { number: e.target.value })} />}
               <input className="input input-sm" type="date" value={it.issued_date} onChange={(e) => upd(d.key, { issued_date: e.target.value })} title="Ngày ban hành" />
               <input className="input input-sm" placeholder="Cơ quan ban hành" value={it.issuer} onChange={(e) => upd(d.key, { issuer: e.target.value })} />
             </div>

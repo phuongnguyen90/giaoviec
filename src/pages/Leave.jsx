@@ -165,8 +165,8 @@ function LeaveForm({ leave, onClose }) {
   const isNew = !leave.id
   const onlyMakeup = leave.status === 'approved'
   const [f, setF] = useState({
-    course: leave.course || '', class_name: leave.class_name || '', leave_date: leave.leave_date || '', periods: leave.periods || '',
-    room: leave.room || '', reason: leave.reason || '', makeup_date: leave.makeup_date || '', makeup_periods: leave.makeup_periods || '',
+    course: leave.course || '', class_name: leave.class_name || '', leave_date: leave.leave_date || '', periods: leave.periods || '1-4',
+    room: leave.room || '', reason: leave.reason || '', makeup_date: leave.makeup_date || '', makeup_periods: leave.makeup_periods || '1-4',
     makeup_room: leave.makeup_room || '',
   })
   const [hasMakeup, setHasMakeup] = useState(Boolean(leave.makeup_date))
@@ -197,7 +197,8 @@ function LeaveForm({ leave, onClose }) {
           </div>
           <div className="grid-3">
             <label className="field">Ngày nghỉ<input className="input" type="date" value={f.leave_date} onChange={set('leave_date')} required /></label>
-            <label className="field">Tiết<input className="input no-cap" value={f.periods} onChange={set('periods')} placeholder="VD: 1-3" /></label>
+            <label className="field">Tiết (mặc định 4 tiết)<input className="input no-cap" value={f.periods} onChange={set('periods')} placeholder="VD: 1-4" />
+              <PeriodChips value={f.periods} onPick={(v) => setF((x) => ({ ...x, periods: v }))} /></label>
             <label className="field">Phòng<input className="input no-cap" value={f.room} onChange={set('room')} /></label>
           </div>
           <label className="field">Lý do<textarea className="input" rows={2} value={f.reason} onChange={set('reason')} /></label>
@@ -208,7 +209,8 @@ function LeaveForm({ leave, onClose }) {
         {hasMakeup && (
           <div className="grid-3">
             <label className="field">Ngày dạy bù<input className="input" type="date" value={f.makeup_date} onChange={set('makeup_date')} required /></label>
-            <label className="field">Tiết<input className="input no-cap" value={f.makeup_periods} onChange={set('makeup_periods')} /></label>
+            <label className="field">Tiết<input className="input no-cap" value={f.makeup_periods} onChange={set('makeup_periods')} placeholder="VD: 1-4" />
+              <PeriodChips value={f.makeup_periods} onPick={(v) => setF((x) => ({ ...x, makeup_periods: v }))} /></label>
             <label className="field">Phòng<input className="input no-cap" value={f.makeup_room} onChange={set('makeup_room')} /></label>
           </div>
         )}
@@ -268,5 +270,16 @@ function AcademicModal({ leave, onClose, act }) {
         <button className="btn btn-primary" onClick={save}>{leave.academic_seen_at ? 'Lưu' : 'Đã nắm thông tin & lưu'}</button>
       </div>
     </Modal>
+  )
+}
+
+// Chọn nhanh 4 tiết theo buổi (khoa thường dạy 4 tiết/buổi)
+function PeriodChips({ value, onPick }) {
+  return (
+    <span className="period-chips">
+      {[['Sáng', '1-4'], ['Chiều', '6-9'], ['Tối', '11-14']].map(([l, v]) => (
+        <button key={v} type="button" className={`qg ${value === v ? 'on' : ''}`} onClick={() => onPick(v)}>{l} {v}</button>
+      ))}
+    </span>
   )
 }

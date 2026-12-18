@@ -43,6 +43,7 @@ export default function MinuteView() {
       <div className="page-head no-print">
         <button className="btn btn-ghost btn-sm" onClick={() => nav('/bien-ban')}>← Danh sách</button>
         <span className={`badge ${MINUTE_STATUS[m.status]?.cls}`}>{MINUTE_STATUS[m.status]?.label}</span>
+        {m.number ? <span className="tag">Số {m.number}</span> : <span className="muted small">Số biên bản được cấp tự động khi chủ trì chốt</span>}
         <span className="spacer" />
         <button className="btn btn-sm" onClick={exportWord}>Xuất Word</button>
         <button className="btn btn-sm" onClick={printDoc}>In / Lưu PDF</button>

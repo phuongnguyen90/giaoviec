@@ -7,6 +7,7 @@ import { exportXlsx, stamp } from '../lib/excel'
 
 const blank = () => ({ total: 0, done: 0, late_done: 0, overdue: 0, soon: 0, ok: 0 })
 const add = (o, st) => { o.total++; o[st]++ }
+const byRate = ([, a], [, b]) => rate(b) - rate(a) || onTime(b) - onTime(a) || b.total - a.total
 const rate = (o) => (o.total ? Math.round(((o.done + o.late_done) / o.total) * 100) : 0)
 const onTime = (o) => (o.total ? Math.round((o.done / o.total) * 100) : 0)
 
@@ -21,7 +22,7 @@ export default function Stats() {
   const [from, setFrom] = useState(schoolYearStart())
   const [to, setTo] = useState('')
   const [dept, setDept] = useState('')
-  const [sortKey, setSortKey] = useState('overdue')
+  const [sortKey, setSortKey] = useState('rate')
 
   const data = useMemo(() => {
     const fromT = from ? new Date(from + 'T00:00:00').getTime() : -Infinity
@@ -57,17 +58,19 @@ export default function Stats() {
     .map((p) => ({ p, s: data.perPerson[p.id] || blank() }))
     .sort((a, b) => {
       if (sortKey === 'name') return (a.p.full_name || '').localeCompare(b.p.full_name || '', 'vi')
-      if (sortKey === 'rate') return rate(b.s) - rate(a.s)
+      if (sortKey === 'rate') return (b.s.total > 0) - (a.s.total > 0) || rate(b.s) - rate(a.s) || onTime(b.s) - onTime(a.s)
+        || (b.s.done + b.s.late_done) - (a.s.done + a.s.late_done) || a.s.overdue - b.s.overdue
+        || (a.p.full_name || '').localeCompare(b.p.full_name || '', 'vi')
       return b.s[sortKey] - a.s[sortKey] || b.s.total - a.s.total
     })
 
   const exportCSV = () => {
-    const per = [['Họ tên', 'Bộ môn', 'Được giao', 'Hoàn thành đúng hạn', 'Hoàn thành trễ hạn', 'Quá hạn chưa xong', 'Sắp đến hạn', 'Đang thực hiện', 'Tỉ lệ hoàn thành (%)', 'Tỉ lệ đúng hạn (%)']]
-    people.forEach(({ p, s }) => per.push([displayName(p), deptName(p.department), s.total, s.done, s.late_done, s.overdue, s.soon, s.ok, rate(s), onTime(s)]))
+    const per = [['Hạng', 'Họ tên', 'Bộ môn', 'Được giao', 'Hoàn thành đúng hạn', 'Hoàn thành trễ hạn', 'Quá hạn chưa xong', 'Sắp đến hạn', 'Đang thực hiện', 'Tỉ lệ hoàn thành (%)', 'Tỉ lệ đúng hạn (%)']]
+    people.forEach(({ p, s }, i) => per.push([s.total ? i + 1 : '', displayName(p), deptName(p.department), s.total, s.done, s.late_done, s.overdue, s.soon, s.ok, rate(s), onTime(s)]))
     const dep = [['Bộ môn', 'Lượt giao', 'Đúng hạn', 'Trễ hạn', 'Quá hạn', 'Sắp hạn', 'Đang làm', 'Tỉ lệ hoàn thành (%)']]
-    Object.entries(data.perDept).filter(([, s]) => s.total).forEach(([k, s]) => dep.push([k === 'none' ? 'Chưa xếp BM' : deptName(k), s.total, s.done, s.late_done, s.overdue, s.soon, s.ok, rate(s)]))
+    Object.entries(data.perDept).filter(([, s]) => s.total).sort(byRate).forEach(([k, s]) => dep.push([k === 'none' ? 'Chưa xếp BM' : deptName(k), s.total, s.done, s.late_done, s.overdue, s.soon, s.ok, rate(s)]))
     const rol = [['Tư cách giao', 'Số việc', 'Lượt giao', 'Đúng hạn', 'Trễ hạn', 'Quá hạn', 'Tỉ lệ hoàn thành (%)']]
-    Object.entries(data.perRole).filter(([, s]) => s.tasks).forEach(([k, s]) => rol.push([ROLES[k], s.tasks, s.total, s.done, s.late_done, s.overdue, rate(s)]))
+    Object.entries(data.perRole).filter(([, s]) => s.tasks).sort(byRate).forEach(([k, s]) => rol.push([ROLES[k], s.tasks, s.total, s.done, s.late_done, s.overdue, rate(s)]))
     exportXlsx(`thong-ke-giao-viec_${stamp()}`, [{ name: 'Theo giảng viên', rows: per }, { name: 'Theo bộ môn', rows: dep }, { name: 'Theo người giao', rows: rol }])
   }
 
@@ -111,7 +114,7 @@ export default function Stats() {
           <table className="table compact">
             <thead><tr><th>Bộ môn</th><th>Lượt</th><th>Đúng hạn</th><th>Trễ</th><th>Quá hạn</th><th>Hoàn thành</th></tr></thead>
             <tbody>
-              {Object.entries(data.perDept).filter(([, s]) => s.total).map(([k, s]) => (
+              {Object.entries(data.perDept).filter(([, s]) => s.total).sort(byRate).map(([k, s]) => (
                 <tr key={k}><td className="nowrap">{k === 'none' ? 'Chưa xếp BM' : deptName(k)}</td><td>{s.total}</td><td>{s.done}</td><td>{s.late_done}</td>
                   <td className={s.overdue ? 'text-red' : ''}>{s.overdue}</td><td><Bar pct={rate(s)} /></td></tr>
               ))}
@@ -123,7 +126,7 @@ export default function Stats() {
           <table className="table compact">
             <thead><tr><th>Tư cách giao</th><th>Số việc</th><th>Lượt</th><th>Quá hạn</th><th>Hoàn thành</th></tr></thead>
             <tbody>
-              {Object.entries(data.perRole).filter(([, s]) => s.tasks).map(([k, s]) => (
+              {Object.entries(data.perRole).filter(([, s]) => s.tasks).sort(byRate).map(([k, s]) => (
                 <tr key={k}><td className="nowrap">{ROLES[k]}</td><td>{s.tasks}</td><td>{s.total}</td>
                   <td className={s.overdue ? 'text-red' : ''}>{s.overdue}</td><td><Bar pct={rate(s)} /></td></tr>
               ))}
@@ -138,7 +141,7 @@ export default function Stats() {
           <table className="table compact">
             <thead>
               <tr>
-                <Th k="name" cur={sortKey} set={setSortKey}>Giảng viên</Th><th>BM</th>
+                <th className="rank-col">#</th><Th k="name" cur={sortKey} set={setSortKey}>Giảng viên</Th><th>BM</th>
                 <Th k="total" cur={sortKey} set={setSortKey}>Được giao</Th>
                 <Th k="done" cur={sortKey} set={setSortKey}>Đúng hạn</Th>
                 <Th k="late_done" cur={sortKey} set={setSortKey}>Trễ hạn</Th>
@@ -148,8 +151,9 @@ export default function Stats() {
               </tr>
             </thead>
             <tbody>
-              {people.map(({ p, s }) => (
+              {people.map(({ p, s }, i) => (
                 <tr key={p.id}>
+                  <td className="rank-col">{sortKey === 'rate' && s.total ? <span className={`rank rank-${i + 1}`}>{i + 1}</span> : <span className="muted">{s.total ? i + 1 : '—'}</span>}</td>
                   <td>{displayName(p)}</td><td>{p.department || '—'}</td><td>{s.total}</td><td>{s.done}</td>
                   <td className={s.late_done ? 'text-orange' : ''}>{s.late_done}</td>
                   <td className={s.overdue ? 'text-red strong' : ''}>{s.overdue}</td>

@@ -427,3 +427,16 @@ details summary { cursor: pointer; }
   .dropzone { padding: 14px 10px; }
 }
 .draft-task { margin-top: 6px; padding: 8px; background: var(--gold-50); border-radius: 9px; }
+
+/* Xếp hạng thống kê */
+.rank-col { width: 38px; text-align: center; }
+.rank { display: inline-grid; place-items: center; min-width: 24px; height: 24px; border-radius: 12px; font-size: 12px; font-weight: 700;
+  background: var(--mint-50); color: var(--primary-700); }
+.rank-1 { background: linear-gradient(135deg, #f7d774, #e7b631); color: #5a4300; }
+.rank-2 { background: linear-gradient(135deg, #e6ebee, #c3ccd2); color: #3a454c; }
+.rank-3 { background: linear-gradient(135deg, #f0c9a5, #d79a66); color: #5a3313; }
+.period-chips { display: flex; gap: 4px; margin-top: 4px; flex-wrap: wrap; }
+.period-chips .qg { padding: 1px 8px; font-size: 12px; }
+.seg-sm { flex-wrap: wrap; }
+.auto-no { display: flex; align-items: center; gap: 4px; background: var(--mint-50); color: var(--primary-700); white-space: nowrap; overflow: hidden; }
+.doc-no { display: inline-block; font-weight: 700; color: var(--primary-700); margin-right: 6px; }

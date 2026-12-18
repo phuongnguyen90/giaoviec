@@ -57,7 +57,7 @@ export function minuteModel(m, people) {
   return {
     unit: u,
     place: `Quảng Ngãi, ${dmy(m.meeting_at)}`,
-    number: `Số:        /${u.code}`,
+    number: m.number ? `Số: ${m.number}` : `Số:        /${u.code}`,
     subject: cleanTitle(m.title),
     blocks: B,
     sign: [{ role: 'THƯ KÝ', name: m.secretary || '' }, { role: 'CHỦ TRÌ', name: m.chair || '' }],

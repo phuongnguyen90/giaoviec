@@ -111,7 +111,7 @@ export default function Minutes() {
                 <tr key={m.id} className="clickable" onClick={() => nav(`/bien-ban/${m.id}`)}>
                   <td className="nowrap">{fmtDateTime(m.meeting_at)}</td>
                   <td><span className="tag">{MINUTE_SCOPES[m.scope]}</span></td>
-                  <td className="strong">{m.title}{m.meeting_type && <div className="muted small">{m.meeting_type}</div>}</td>
+                  <td className="strong">{m.title}<div className="muted small">{m.number && <span className="doc-no">Số {m.number}</span>}{m.meeting_type}</div></td>
                   <td><span className={`badge ${MINUTE_STATUS[m.status]?.cls}`}>{MINUTE_STATUS[m.status]?.label}</span></td>
                   <td data-l="Chủ trì" className="small">{m.chair || '—'}{m.secretary && <div className="muted">TK: {m.secretary}</div>}</td>
                   <td data-l="Tham dự" className="small">{m.attendees.length} người</td>

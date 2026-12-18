@@ -169,3 +169,19 @@ export function monthKey(v) {
 export function canChair(me) {
   return Boolean(me?.active && (me.is_dean || me.is_head || me.is_union_chair || me.is_youth_secretary || me.is_admin))
 }
+
+// Đơn vị ban hành mà người dùng được cấp số văn bản (khớp hàm can_issue trên máy chủ)
+export const ISSUING_UNITS = {
+  KCNTT: 'Khoa Công nghệ thông tin', BMPPT: 'Bộ môn Phương pháp tin', BMHTTT: 'Bộ môn Hệ thống thông tin',
+  BMKHMT: 'Bộ môn Khoa học máy tính', 'CĐBP': 'Công đoàn bộ phận Khoa', 'LCĐ': 'Liên chi đoàn Khoa',
+}
+export function issuableUnits(me) {
+  if (!me?.active) return []
+  const u = []
+  if (me.is_admin || me.is_dean || me.is_academic_affairs || me.is_office_assistant) u.push('KCNTT')
+  for (const [d, code] of [['PPT', 'BMPPT'], ['HTTT', 'BMHTTT'], ['KHMT', 'BMKHMT']])
+    if (me.is_admin || (me.is_head && me.department === d)) u.push(code)
+  if (me.is_admin || me.is_union_chair) u.push('CĐBP')
+  if (me.is_admin || me.is_youth_secretary) u.push('LCĐ')
+  return u
+}
