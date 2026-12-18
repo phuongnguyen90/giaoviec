@@ -6,18 +6,33 @@ const isMac = typeof navigator !== 'undefined' && /Mac|iPhone|iPad/i.test(naviga
 export const SHOT_KEYS = isMac ? '⌘ Cmd + Ctrl + Shift + 4' : '⊞ Win + Shift + S'
 export const PASTE_KEYS = isMac ? '⌘ Cmd + V' : 'Ctrl + V'
 
-// Tải tệp đính kèm cho một hoặc nhiều việc (cùng một ảnh dùng chung một bản lưu)
-export async function attachToTasks(taskIds, files) {
+// Tải tệp lên kho (trùng nội dung ⇒ dùng chung một bản lưu); trả về [{path, name, size, mime}]
+export async function uploadTaskFiles(files) {
+  const out = []
   for (const f of files) {
     const hash = await sha256(f)
     const ext = (f.name.match(/\.[a-z0-9]+$/i)?.[0] || (f.type === 'image/png' ? '.png' : '.jpg')).toLowerCase()
     const path = `${new Date().getFullYear()}/${hash}${ext}`
     const up = await supabase.storage.from(TASK_BUCKET).upload(path, f, { upsert: false, contentType: f.type || undefined })
     if (up.error && !/exists|Duplicate/i.test(up.error.message)) throw up.error
-    const rows = taskIds.map((task_id) => ({ task_id, path, name: f.name, size: f.size, mime: f.type || '' }))
-    const ins = await supabase.from('task_files').insert(rows)
-    if (ins.error) throw ins.error
+    out.push({ path, name: f.name, size: f.size, mime: f.type || '' })
   }
+  return out
+}
+
+// Đính kèm cho một hoặc nhiều việc
+export async function attachToTasks(taskIds, files) {
+  const ups = await uploadTaskFiles(files)
+  const rows = taskIds.flatMap((task_id) => ups.map((u) => ({ task_id, ...u })))
+  const ins = await supabase.from('task_files').insert(rows)
+  if (ins.error) throw ins.error
+}
+
+export async function openTaskFile(path, name) {
+  if (path?.startsWith('demo/')) return window.open('/' + path, '_blank', 'noopener')
+  const { data, error } = await supabase.storage.from(TASK_BUCKET).createSignedUrl(path, 600, name ? { download: name } : undefined)
+  if (error || !data?.signedUrl) return alert('Không mở được tệp: ' + (error?.message || 'không tìm thấy'))
+  window.open(data.signedUrl, '_blank', 'noopener')
 }
 
 export async function signedUrls(paths) {

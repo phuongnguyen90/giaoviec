@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import ShotPicker from './ShotPicker'
+import ReviewModal from './ReviewModal'
 import { attachToTasks, signedUrls } from '../lib/taskfiles'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
@@ -23,6 +24,7 @@ export default function TaskDetail({ task, onClose }) {
   const [extDate, setExtDate] = useState('')
   const [askOpen, setAskOpen] = useState(false)
   const [showOthers, setShowOthers] = useState(false)
+  const [rvFor, setRvFor] = useState(null)
   const [ask, setAsk] = useState({ date: plusDays(task?.deadline, 3), reason: '' })
   if (!task) return null
 
@@ -56,6 +58,7 @@ export default function TaskDetail({ task, onClose }) {
 
   return (
     <Modal title={task.title} onClose={onClose} wide>
+      {rvFor && <ReviewModal task={task} a={rvFor} onClose={() => setRvFor(null)} />}
       <div className="detail-meta">
         <div><span className="muted">Giao bởi:</span> {displayName(creator)} <span className="tag tag-role">{roleName(task.assigned_as)}</span></div>
         <div><span className="muted">Hạn chót chung:</span> <b>{fmtDateTime(task.deadline)}</b> <span className="muted">({relativeDeadline(task.deadline)})</span></div>
@@ -170,9 +173,9 @@ export default function TaskDetail({ task, onClose }) {
                     <td className="act-col">
                       {task.requires_approval && a.done_at && a.review_status !== 'approved' && <>
                         <button className="btn btn-xs btn-primary" onClick={() => review([a.user_id], true)}>✓ Đạt</button>
-                        <button className="btn btn-xs btn-danger-ghost" onClick={() => review([a.user_id], false)}>↻ Cần làm lại</button>
+                        <button className="btn btn-xs btn-warn-ghost" onClick={() => setRvFor(a)}>↻ Cần làm lại</button>
                       </>}
-                      {task.requires_approval && a.review_status === 'approved' && <button className="btn btn-xs btn-ghost" title="Đề nghị làm lại kết quả đã duyệt" onClick={() => review([a.user_id], false)}>↩</button>}
+                      {task.requires_approval && a.review_status === 'approved' && <button className="btn btn-xs btn-ghost" title="Đề nghị làm lại kết quả đã duyệt" onClick={() => setRvFor(a)}>↩</button>}
                       {!a.done_at && <button className="btn btn-xs" onClick={() => openExtend([a.user_id])}>Gia hạn</button>}
                       {a.extended_deadline && !a.done_at && (
                         <button className="btn btn-xs btn-ghost" onClick={() => rpc('extend_deadline', { p_task: task.id, p_users: [a.user_id], p_deadline: null }, 'Đã bỏ gia hạn')}>Bỏ</button>

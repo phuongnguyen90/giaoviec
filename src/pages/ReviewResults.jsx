@@ -3,6 +3,7 @@ import { useApp } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { Empty } from '../components/ui'
 import TaskDetail from '../components/TaskDetail'
+import ReviewModal from '../components/ReviewModal'
 import { displayName, effDeadline, fmtDateTime, fmtSize, normalize } from '../lib/utils'
 
 // Người giao việc duyệt kết quả của các việc "Cần duyệt kết quả": Đạt hoặc Cần làm lại kèm nội dung bổ sung
@@ -21,6 +22,7 @@ export default function ReviewResults() {
   const [reason, setReason] = useState({})
   const [busy, setBusy] = useState('')
   const [openId, setOpenId] = useState(null)
+  const [modal, setModal] = useState(null)
 
   const mineTasks = tasks.filter((t) => t.requires_approval && (t.created_by === me.id || me.is_admin))
   const rows = mineTasks.flatMap((t) => t.task_assignees.map((a) => ({ t, a })))
@@ -92,20 +94,12 @@ export default function ReviewResults() {
                     </div>
                     <div className="rv-files">
                       {files.map((f) => <button key={f.id} className="link small" onClick={() => openEvidence(f)} title={fmtSize(f.size)}>📎 {f.name}</button>)}
-                      {a.note && <span className="muted small">“{a.note}”</span>}
+                      {a.note && <button className="link small rv-notebtn" title={a.note} onClick={() => setModal({ t, a, initial: 'redo' })}>“{a.note}”</button>}
                     </div>
                     <div className="rv-act">
-                      {k in reason
-                        ? <>
-                          <input className="input input-sm" autoFocus placeholder="Nội dung cần bổ sung…" value={reason[k]} onChange={(e) => setReason({ ...reason, [k]: e.target.value })}
-                            onKeyDown={(e) => e.key === 'Enter' && act(t, a, false)} />
-                          <button className="btn btn-xs btn-danger" disabled={busy === k} onClick={() => act(t, a, false)}>Gửi</button>
-                          <button className="btn btn-xs btn-ghost" onClick={() => { const x = { ...reason }; delete x[k]; setReason(x) }}>✕</button>
-                        </>
-                        : <>
-                          <button className="btn btn-xs btn-danger-ghost" onClick={() => setReason({ ...reason, [k]: '' })}>↻ Cần làm lại</button>
-                          <button className="btn btn-xs btn-primary" disabled={busy === k} onClick={() => act(t, a, true)}>✓ Đạt</button>
-                        </>}
+                      <button className="btn btn-xs" onClick={() => setModal({ t, a, initial: 'redo' })}>✎ Xem & góp ý</button>
+                      <button className="btn btn-xs btn-warn-ghost" onClick={() => setModal({ t, a, initial: 'redo' })}>↻ Cần làm lại</button>
+                      <button className="btn btn-xs btn-primary" disabled={busy === k} onClick={() => act(t, a, true)}>✓ Đạt</button>
                     </div>
                   </div>
                 )
@@ -137,6 +131,7 @@ export default function ReviewResults() {
             </tr>))}</tbody>
         </table></div>
       ))}
+      {modal && <ReviewModal task={tasks.find((x) => x.id === modal.t.id) || modal.t} a={modal.a} initial={modal.initial} onClose={() => setModal(null)} />}
       {openId && <TaskDetail task={tasks.find((t) => t.id === openId)} onClose={() => setOpenId(null)} />}
     </div>
   )

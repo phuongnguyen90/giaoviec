@@ -653,3 +653,26 @@ body { background: linear-gradient(170deg, #e9f8f1 0%, #f4fcf9 45%, #eefaf5 100%
 .trow.s-overdue .trow-bar { background: var(--red); }
 .stat-red .stat-val { color: var(--red-ink); } .stat-red .stat-lbl { color: var(--red-ink); opacity: 1; }
 @keyframes blink-soft { 50% { opacity: .7; } }
+
+/* ---------------- Cửa sổ duyệt kết quả cỡ lớn ---------------- */
+.modal.modal-wide { max-width: min(1120px, 96vw); }
+.rvm { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 18px; min-height: 60vh; }
+.rvm-left { border-right: 1px solid var(--line-2); padding-right: 16px; overflow: auto; max-height: 72vh; }
+.rvm-task { font-weight: 700; font-size: 15px; margin-bottom: 2px; }
+.rvm-h { margin: 14px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .05em; color: var(--primary-700); }
+.rvm-files { list-style: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 4px; }
+.rvm-note, .fb-note { white-space: pre-wrap; background: var(--mint-25); border: 1px solid var(--line); border-radius: 10px; padding: 10px 12px; font-size: 14px; line-height: 1.55; }
+.rvm-right { display: flex; flex-direction: column; gap: 12px; }
+.rvm-text { min-height: 230px; resize: vertical; font-size: 14.5px; line-height: 1.6; }
+.rvm-actions { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin-top: auto; }
+.btn-warn { background: #e07b26; border-color: #e07b26; color: #fff; }
+.btn-warn:hover:not(:disabled) { background: #c96a1a; border-color: #c96a1a; }
+.btn-warn-ghost { background: var(--orange-50); border-color: #f5cba7; color: var(--orange); }
+.fb-box { border: 1px solid #f5cba7; background: #fffaf4; border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; display: flex; flex-direction: column; gap: 8px; }
+.fb-box-h { font-weight: 700; color: var(--orange); font-size: 13.5px; }
+.fb-item { border-radius: 10px; padding: 8px 10px; background: #fff; border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; margin-bottom: 6px; }
+.fb-item.fb-redo { border-left: 3px solid #e07b26; } .fb-item.fb-ok { border-left: 3px solid var(--green); }
+.fb-head { display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; font-size: 13px; }
+.fb-files { display: flex; flex-wrap: wrap; gap: 4px 12px; }
+.rv-notebtn { max-width: 340px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: var(--muted); text-align: left; }
+@media (max-width: 860px) { .rvm { grid-template-columns: 1fr; } .rvm-left { border-right: none; padding-right: 0; max-height: none; } .rvm-text { min-height: 180px; } }

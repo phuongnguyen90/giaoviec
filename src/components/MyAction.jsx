@@ -1,6 +1,7 @@
 import { useRef, useState } from 'react'
 import { useApp } from '../lib/store'
 import { fmtDateTime, fmtSize } from '../lib/utils'
+import { FeedbackItem } from './ReviewModal'
 
 // Khu vực thao tác của người thực hiện: tải minh chứng / tự tick / ghi chú
 export default function MyAction({ task, compact }) {
@@ -10,10 +11,12 @@ export default function MyAction({ task, compact }) {
   const inputRef = useRef()
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState(mine?.note || '')
+  const [moreFb, setMoreFb] = useState(false)
   if (!mine) return null
   const approval = task.requires_approval
   const approved = approval && mine.review_status === 'approved'
   const returned = approval && !mine.done_at && mine.review_status === 'returned'
+  const fb = (task.review_feedback || []).filter((f) => f.user_id === me.id).sort((x, y) => new Date(y.created_at) - new Date(x.created_at))
 
   const pick = async (e) => {
     const list = [...e.target.files]
@@ -32,9 +35,17 @@ export default function MyAction({ task, compact }) {
   return (
     <div className="my-action">
       <input ref={inputRef} type="file" multiple hidden onChange={pick} />
-      {returned && (
+      {returned && fb.length === 0 && (
         <div className="alert alert-warn" style={{ marginBottom: 8 }}>
           ↻ Người giao đề nghị bổ sung, làm lại{mine.return_count > 1 ? ` (lần ${mine.return_count})` : ''}: <b>{mine.review_note}</b>. Sửa lại, tải minh chứng mới rồi nộp lại.
+        </div>
+      )}
+      {fb.length > 0 && (
+        <div className="fb-box">
+          <div className="fb-box-h">{returned ? `↻ Góp ý của người giao — cần bổ sung, làm lại${mine.return_count > 1 ? ` (lần ${mine.return_count})` : ''}` : 'Góp ý của người giao'}</div>
+          <FeedbackItem f={fb[0]} />
+          {fb.length > 1 && <button className="link small" onClick={() => setMoreFb(!moreFb)}>{moreFb ? '▾ Ẩn các góp ý trước' : `▸ Xem ${fb.length - 1} góp ý trước`}</button>}
+          {moreFb && fb.slice(1).map((f) => <FeedbackItem key={f.id} f={f} />)}
         </div>
       )}
       <div className="my-action-row">
