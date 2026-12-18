@@ -340,6 +340,9 @@ section .table { background: var(--surface); border: 1px solid var(--line); bord
 .auth-card .alert { margin-bottom: 10px; }
 
 /* ---------------- Biên bản ---------------- */
+.doc-frame-wrap { background: #eef3f1; border: 1px solid var(--line); border-radius: 10px; padding: 18px; overflow-x: auto; }
+.doc-frame { display: block; width: 100%; max-width: 21cm; min-width: 0; margin: 0 auto; border: 0; background: #fff; box-shadow: 0 4px 18px rgba(20,60,50,.12); min-height: 600px; }
+@media (max-width: 640px) { .doc-frame-wrap { padding: 0; background: none; border: none; } .doc-frame { box-shadow: none; border: 1px solid var(--line); } }
 .doc-paper { background: #fff; border: 1px solid var(--line); border-radius: 6px; padding: 36px 48px; max-width: 820px; margin: 0 auto;
   box-shadow: var(--shadow); font-family: "Times New Roman", Times, serif; font-size: 15px; line-height: 1.6; color: #111; }
 .doc-head { display: grid; grid-template-columns: 1fr 1.3fr; text-align: center; font-size: 13.5px; }
