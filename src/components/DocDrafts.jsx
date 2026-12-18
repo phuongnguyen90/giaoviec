@@ -151,12 +151,12 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
               <select className="input input-sm" value={it.doc_type} onChange={(e) => upd(d.key, { doc_type: e.target.value })}>
                 <option value="">Loại…</option>{DOC_TYPES.map((t) => <option key={t}>{t}</option>)}
               </select>
-              <input className="input input-sm" placeholder="Số hiệu" value={it.number} onChange={(e) => upd(d.key, { number: e.target.value })} />
+              <input className="input input-sm no-cap" placeholder="Số hiệu" value={it.number} onChange={(e) => upd(d.key, { number: e.target.value })} />
               <input className="input input-sm" type="date" value={it.issued_date} onChange={(e) => upd(d.key, { issued_date: e.target.value })} title="Ngày ban hành" />
               <input className="input input-sm" placeholder="Cơ quan ban hành" value={it.issuer} onChange={(e) => upd(d.key, { issuer: e.target.value })} />
             </div>
             <input className="input input-sm" style={{ marginTop: 6 }} placeholder={it.mode === 'task' ? 'Trích yếu — cũng là tên công việc' : 'Trích yếu (về việc…)'} value={it.summary} onChange={(e) => upd(d.key, { summary: e.target.value })} />
-            {d.link && <input className="input input-sm" style={{ marginTop: 6 }} placeholder="Dán đường liên kết tới văn bản" value={it.external_url} onChange={(e) => upd(d.key, { external_url: e.target.value })} />}
+            {d.link && <input className="input input-sm no-cap" style={{ marginTop: 6 }} placeholder="Dán đường liên kết tới văn bản" value={it.external_url} onChange={(e) => upd(d.key, { external_url: e.target.value })} />}
 
             {it.mode !== 'exam' && (
               <div className="row-gap" style={{ marginTop: 6 }}>
@@ -214,7 +214,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
                         {it.slots.map((s) => (
                           <tr key={s.key}>
                             <td><input className="input input-sm" type="date" value={s.date} onChange={(e) => updSlot(d.key, s.key, { date: e.target.value })} /></td>
-                            <td><input className="input input-sm" style={{ width: 80 }} value={s.time} onChange={(e) => updSlot(d.key, s.key, { time: e.target.value })} /></td>
+                            <td><input className="input input-sm no-cap" style={{ width: 80 }} value={s.time} onChange={(e) => updSlot(d.key, s.key, { time: e.target.value })} /></td>
                             <td className="small">{s.subject}{s.cls && <div className="muted">{s.cls}</div>}</td>
                             <td className="small">{s.room}</td>
                             <td>

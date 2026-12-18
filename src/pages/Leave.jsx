@@ -193,12 +193,12 @@ function LeaveForm({ leave, onClose }) {
         <fieldset disabled={onlyMakeup} style={{ border: 0, padding: 0, margin: 0 }}>
           <div className="grid-2">
             <label className="field">Học phần<input className="input" value={f.course} onChange={set('course')} required /></label>
-            <label className="field" style={{ maxWidth: 170 }}>Lớp<input className="input" value={f.class_name} onChange={set('class_name')} required /></label>
+            <label className="field" style={{ maxWidth: 170 }}>Lớp<input className="input no-cap" value={f.class_name} onChange={set('class_name')} required /></label>
           </div>
           <div className="grid-3">
             <label className="field">Ngày nghỉ<input className="input" type="date" value={f.leave_date} onChange={set('leave_date')} required /></label>
-            <label className="field">Tiết<input className="input" value={f.periods} onChange={set('periods')} placeholder="VD: 1-3" /></label>
-            <label className="field">Phòng<input className="input" value={f.room} onChange={set('room')} /></label>
+            <label className="field">Tiết<input className="input no-cap" value={f.periods} onChange={set('periods')} placeholder="VD: 1-3" /></label>
+            <label className="field">Phòng<input className="input no-cap" value={f.room} onChange={set('room')} /></label>
           </div>
           <label className="field">Lý do<textarea className="input" rows={2} value={f.reason} onChange={set('reason')} /></label>
         </fieldset>
@@ -208,8 +208,8 @@ function LeaveForm({ leave, onClose }) {
         {hasMakeup && (
           <div className="grid-3">
             <label className="field">Ngày dạy bù<input className="input" type="date" value={f.makeup_date} onChange={set('makeup_date')} required /></label>
-            <label className="field">Tiết<input className="input" value={f.makeup_periods} onChange={set('makeup_periods')} /></label>
-            <label className="field">Phòng<input className="input" value={f.makeup_room} onChange={set('makeup_room')} /></label>
+            <label className="field">Tiết<input className="input no-cap" value={f.makeup_periods} onChange={set('makeup_periods')} /></label>
+            <label className="field">Phòng<input className="input no-cap" value={f.makeup_room} onChange={set('makeup_room')} /></label>
           </div>
         )}
         <p className="muted small">{isNew ? 'Đơn được gửi đến Trưởng bộ môn (đơn của Trưởng bộ môn gửi Lãnh đạo khoa). Sau khi duyệt, Giáo vụ khoa nhận thông tin để theo dõi dạy bù.' : ''}</p>

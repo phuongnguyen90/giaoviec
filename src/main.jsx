@@ -5,6 +5,9 @@ import App from './App'
 import { AppProvider } from './lib/store'
 import { configured } from './lib/supabase'
 import './styles.css'
+import { installAutoCap } from './lib/autocap'
+
+installAutoCap()
 
 function NotConfigured() {
   return (

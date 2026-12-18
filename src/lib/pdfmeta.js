@@ -97,6 +97,7 @@ export function parseMeta(lines, fileName = '') {
 
   if (!meta.summary) meta.summary = fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
   meta.summary = meta.summary.replace(/\s+/g, ' ').slice(0, 400)
+  meta.summary = meta.summary.charAt(0).toLocaleUpperCase('vi') + meta.summary.slice(1)
   meta.excerpt = text.slice(0, 2500)
   return meta
 }
