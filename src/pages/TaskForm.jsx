@@ -165,9 +165,11 @@ export default function TaskForm() {
             </span>
           </label>
           <ToggleCard on={requiresEvidence} attn={!touched.ev} onChange={setEv} icon="📎" title="Bắt buộc minh chứng"
-            desc={requiresEvidence ? 'Người thực hiện phải tải tệp; tải lên là tự đánh dấu xong' : 'Người thực hiện tự đánh dấu xong'} />
+            desc="Tick nếu người thực hiện phải nộp tệp kết quả"
+            state={requiresEvidence ? 'Có — tải tệp lên mới tính xong' : 'Không — tự bấm Xong là được'} />
           <ToggleCard on={requiresApproval} attn={!touched.ap} onChange={setAp} icon="🔍" title="Cần duyệt kết quả" tone="gold"
-            desc={requiresApproval ? 'Việc quan trọng: bạn duyệt Đạt hoặc đề nghị làm lại' : 'Nộp minh chứng là hoàn thành, không cần duyệt'} />
+            desc="Tick nếu bạn cần xem kết quả trước khi tính là hoàn thành"
+            state={requiresApproval ? 'Có — bạn duyệt Đạt / làm lại' : 'Không — nộp là hoàn thành'} />
         </div>
       </section>
 
@@ -254,11 +256,11 @@ function MentionPicker({ profiles, selected, onAdd }) {
 }
 
 // Ô chọn quan trọng: nổi bật, nhấp nháy nhẹ cho đến khi người giao chọn
-function ToggleCard({ on, onChange, icon, title, desc, attn, tone }) {
+function ToggleCard({ on, onChange, icon, title, desc, state, attn, tone }) {
   return (
     <button type="button" className={`toggle-card ${on ? 'on' : ''} ${attn ? 'attn' : ''} ${tone === 'gold' ? 'tc-gold' : ''}`} onClick={() => onChange(!on)} aria-pressed={on}>
       <span className="tc-box">{on ? '✓' : ''}</span>
-      <span className="tc-body"><span className="tc-title">{icon} {title}</span><span className="tc-desc">{desc}</span></span>
+      <span className="tc-body"><span className="tc-title">{icon} {title}</span><span className="tc-desc">{desc}</span>{state && <span className={`tc-state ${on ? 'yes' : ''}`}>{state}</span>}</span>
     </button>
   )
 }
