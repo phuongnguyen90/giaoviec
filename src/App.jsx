@@ -48,8 +48,8 @@ export default function App() {
       if (to) { sessionStorage.removeItem('after_login'); nav(to, { replace: true }) }
     } catch { /* bỏ qua */ }
   }, [session, me, nav])
-  if (loc.pathname.startsWith('/cong-bo/')) {
-    return <Routes><Route path="/cong-bo/hoi-thao/:id" element={<PublicConf />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes>
+  if (loc.pathname.startsWith('/cong-bo/') || loc.pathname.startsWith('/ht/')) {
+    return <Routes><Route path="/ht/:slug" element={<PublicConf />} /><Route path="/cong-bo/hoi-thao/:id" element={<PublicConf />} /><Route path="*" element={<Navigate to="/" replace />} /></Routes>
   }
   if (session === undefined || (session && me === null)) return <div className="splash"><span className="spinner" /></div>
   if (!session) return <Login />

@@ -7,7 +7,7 @@ import { displayName, fmtDateTime, fmtDay, normalize, toLocalInput } from '../li
 import { exportXlsx, stamp } from '../lib/excel'
 import {
   ACCEPT_FILES, CONF_LEVELS, CONF_STATUS, PAPER_STATUS, RECOMMEND, REVIEW_STATUS, avgScore, confMail, deadlineState,
-  isConfStaff, openConfFile, uploadConfFile,
+  isConfStaff, openConfFile, uploadConfFile, confLink,
 } from '../lib/conf'
 
 export default function ConfDetail() {
@@ -53,7 +53,7 @@ export default function ConfDetail() {
         <span className={`badge ${st.cls}`}>{st.label}</span>
         <span className="tag">{CONF_LEVELS[c.level]}</span>
         <span className="spacer" />
-        {c.status !== 'draft' && <button className="btn btn-sm" onClick={() => { navigator.clipboard?.writeText(`${location.origin}/cong-bo/hoi-thao/${c.id}`); notify('Đã sao chép liên kết công bố — gửi cho tác giả ngoài khoa') }}>🔗 Liên kết công bố</button>}
+        {c.status !== 'draft' && <button className="btn btn-sm link-copy" title="Bấm để sao chép, gửi cho tác giả ngoài khoa" onClick={() => { navigator.clipboard?.writeText(confLink(c)); notify('Đã sao chép: ' + confLink(c)) }}>🔗 <span>{confLink(c).replace(/^https?:\/\//, '')}</span></button>}
         {staff && <button className="btn btn-sm" onClick={() => nav(`/hoi-thao/${c.id}/sua`)}>Sửa thông tin</button>}
       </div>
       <h2 className="conf-title">{c.title}{c.short_name && <span className="muted"> ({c.short_name})</span>}</h2>

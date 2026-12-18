@@ -572,3 +572,7 @@ details summary { cursor: pointer; }
 .rv-actions { display: flex; gap: 8px; justify-content: flex-end; }
 .act-col { display: flex; flex-direction: column; gap: 4px; align-items: stretch; min-width: 86px; }
 .act-col .btn { justify-content: center; }
+.slug-input { display: flex; align-items: stretch; border: 1px solid var(--line); border-radius: 10px; overflow: hidden; background: #fff; }
+.slug-input span { padding: 8px 10px; background: var(--mint-50); color: var(--muted); font-weight: 400; white-space: nowrap; font-size: 13px; display: flex; align-items: center; }
+.slug-input .input { border: none; border-radius: 0; }
+.link-copy span { font-family: ui-monospace, monospace; font-size: 12px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }

@@ -104,3 +104,7 @@ export function deadlineState(v) {
   if (ms < 3 * 86400e3) return 'soon'
   return ''
 }
+
+export const confLink = (c) => `${location.origin}/ht/${c.slug || c.id}`
+export const slugify = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
+  .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)

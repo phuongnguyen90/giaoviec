@@ -7,13 +7,14 @@ import { CONF_BUCKET, CONF_LEVELS, CONF_STATUS } from '../lib/conf'
 
 // Trang công bố thông báo viết bài — xem được khi chưa đăng nhập, để gửi cho tác giả ngoài khoa
 export default function PublicConf() {
-  const { id } = useParams()
+  const { id: idParam, slug } = useParams()
   const { session } = useApp()
   const nav = useNavigate()
   const [c, setC] = useState(null)
   useEffect(() => {
-    supabase.from('conferences').select('*').eq('id', id).maybeSingle().then(({ data }) => setC(data || false))
-  }, [id])
+    supabase.from('conferences').select('*').eq(slug ? 'slug' : 'id', slug || idParam).maybeSingle().then(({ data }) => setC(data || false))
+  }, [slug, idParam])
+  const id = c?.id
   const go = (mode) => {
     try { sessionStorage.setItem('after_login', `/hoi-thao/${id}`) } catch { /* bỏ qua */ }
     nav(session ? `/hoi-thao/${id}` : `/?${mode}=1`)

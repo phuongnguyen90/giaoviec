@@ -3,7 +3,7 @@ import { useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { displayName, toLocalInput } from '../lib/utils'
-import { CONF_LEVELS, CONF_STATUS, isConfStaff, orgLevels, uploadConfFile } from '../lib/conf'
+import { CONF_LEVELS, CONF_STATUS, isConfStaff, orgLevels, uploadConfFile, slugify } from '../lib/conf'
 
 const iso = (v) => (v ? new Date(v).toISOString() : '')
 
@@ -45,6 +45,10 @@ export default function ConfForm() {
       notify_date: iso(f.notify_date), final_deadline: iso(f.final_deadline) }
     const { data: cid, error } = await supabase.rpc('conf_save', { p })
     if (error) { setBusy(false); return notify(error.message, 'err') }
+    if (f.slug_edit !== undefined && slugify(f.slug_edit) !== (f.slug || '')) {
+      const r = await supabase.rpc('conf_set_slug', { p_conf: cid, p_slug: slugify(f.slug_edit) })
+      if (r.error) notify(r.error.message, 'err')
+    }
     try {
       for (const [file, kind] of [[tpl, 'template'], [form, 'review_form']]) {
         if (!file) continue
@@ -75,6 +79,12 @@ export default function ConfForm() {
             {Object.entries(CONF_STATUS).map(([k, v]) => <option key={k} value={k}>{v.label}</option>)}
           </select></label>
       </div>
+      <label className="field">Đường dẫn công bố ngắn
+        <div className="slug-input"><span>{location.host}/ht/</span>
+          <input className="input no-cap" value={f.slug_edit ?? f.slug ?? ''} onChange={(e) => setF({ ...f, slug_edit: e.target.value })}
+            placeholder={slugify(f.short_name) || 'tự tạo từ tên viết tắt'} /></div>
+        <span className="muted small" style={{ fontWeight: 400 }}>Để trống: hệ thống tự tạo từ tên viết tắt (hoặc vài từ đầu tên hội thảo). Chỉ chữ không dấu, số, dấu gạch.</span>
+      </label>
       <div className="grid-2">
         <label className="field">Chủ trì (Lãnh đạo khoa / Trưởng bộ môn)
           <select className="input" value={f.chair_id} onChange={set('chair_id')} disabled={!isChairSide}>
