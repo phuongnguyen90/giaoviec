@@ -871,3 +871,10 @@ body { background: linear-gradient(170deg, #e9f8f1 0%, #f4fcf9 45%, #eefaf5 100%
 .rt-cham { background: #e6f7f1; color: #0e7a5e; }
 .rt-de { background: #fff1d6; color: #8a5a00; }
 .rt-pb { background: #eaf1fd; color: #2f5aa8; }
+
+.exam-remind { border: 1.5px solid #d2c3f5; background: linear-gradient(180deg, #f6f2ff, #fff); border-radius: 12px; padding: 8px 10px; margin-bottom: 10px; }
+.er-head { font-weight: 700; color: #6a45c9; font-size: 13px; margin-bottom: 4px; }
+.er-row { display: flex; gap: 10px; align-items: center; width: 100%; text-align: left; border: none; background: none; padding: 4px 6px; border-radius: 8px; cursor: pointer; font: inherit; font-size: 13px; color: var(--ink); }
+.er-row:hover { background: #efe8ff; }
+.er-when { min-width: 82px; font-size: 12px; font-weight: 700; color: #7b55d6; }
+.er-hot .er-when { color: #fff; background: #7b55d6; border-radius: 99px; padding: 1px 8px; text-align: center; animation: blink-soft 1.6s ease-in-out infinite; }

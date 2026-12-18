@@ -112,9 +112,9 @@ export function buildShortMatcher(profiles) {
   }
 }
 const ROLE_COLS = [
-  { re: /coi thi.*ch[aấ]m thi|ch[aấ]m thi.*coi thi/i, role: 'Coi thi, chấm thi' },
+  { re: /coi thi.*ch[aấ]m thi|ch[aấ]m thi.*coi thi/i, role: 'Coi thi' },
   { re: /^(?!.*s[oố] ).*(coi thi|cbct|gi[aá]m th[iị])/i, role: 'Coi thi' },
-  { re: /^(?!.*(th[oờ]i gian|b[aắ]t đ[aầ]u)).*ch[aấ]m thi/i, role: 'Chấm thi' },
+  { re: /^(?!.*(th[oờ]i gian|b[aắ]t đ[aầ]u)).*ch[aấ]m thi/i, role: null }, // chấm thi: không nhắc
   { re: /gi[oớ]i thi[eệ]u đ[eề]|ra đ[eề]/i, role: 'Ra đề' },
   { re: /ph[aả]n bi[eệ]n đ[eề]/i, role: 'Phản biện đề' },
 ]
@@ -143,7 +143,7 @@ function examSheet(rows, profiles, opts) {
   H.forEach((c, j) => { if (/ng[aà]y thi|bu[oổ]i/i.test(c) || (subRow && /^s[aá]ng$|^chi[eề]u$/i.test(sub[j]) && !c && dateCols.length)) dateCols.push(j) })
   if (subRow) for (let j = 0; j < sub.length; j++) if (/^s[aá]ng$|^chi[eề]u$/i.test(sub[j]) && !dateCols.includes(j)) dateCols.push(j)
   const roleCols = []
-  H.forEach((c, j) => { if (j === cGrade) return; const r = ROLE_COLS.find((x) => x.re.test(c)); if (r) roleCols.push({ j, role: r.role }) })
+  H.forEach((c, j) => { if (j === cGrade) return; const r = ROLE_COLS.find((x) => x.re.test(c)); if (r?.role) roleCols.push({ j, role: r.role }) })
   const today = new Date().toISOString().slice(0, 10)
   const out = []
   const info = { khaothi: 0, past: 0, giaovu: 0 }
@@ -231,4 +231,48 @@ export function parseExamText(lines, profiles) {
       room: l.match(ROOM)?.[1] || l.match(ROOM)?.[2] || '', people, unmatched: [], raw: l.slice(0, 200) })
   }
   return slots
+}
+
+// ===== Phiếu điều động cán bộ coi thi (Phòng Khảo thí gửi các khoa) =====
+// Bảng: Ngày | Buổi | Số lượt CBCT | Họ, tên cán bộ coi thi — mỗi mục trong ô cán bộ là tên gọi một người.
+// Tệp gồm nhiều phiếu "Kính gửi: Khoa …" → chỉ lấy phiếu gửi Khoa CNTT.
+export function parseDispatch(text, profiles, unit = /cntt|c[oô]ng ngh[eệ] th[oô]ng tin/i) {
+  if (!/đi[eề]u đ[oộ]ng c[aá]n b[oộ] coi thi|danh s[aá]ch c[aá]n b[oộ] coi thi/i.test(text)) return null
+  const parts = text.split(/(?=K[ií]nh g[uử]i\s*:)/i)
+  let sec = parts.find((p) => /^K[ií]nh g[uử]i\s*:[^\n]*/i.test(p) && unit.test(p.split('\n')[0]))
+  const info = { title: '', units: parts.length - 1 }
+  if (!sec) { if (parts.length > 2) return { slots: [], info: { ...info, noUnit: true } }; sec = text }
+  const tt = text.match(/PHI[EẾ]U ĐI[EỀ]U Đ[OỘ]NG C[AÁ]N B[OỘ] COI THI\s*\n\s*([^\n]+)/i)
+  info.title = 'Điều động cán bộ coi thi' + (tt ? ' ' + tt[1].trim().toLocaleLowerCase('vi').replace(/kỳ i\b/, 'kỳ I').replace(/kỳ ii\b/, 'kỳ II') : '')
+  const tm = (re, d) => { const m = sec.match(re); return m ? `${m[1].padStart(2, '0')}:${(m[2] || '00').padStart(2, '0')}` : d }
+  const T = { sang: tm(/s[aá]ng\s*(?:l[uú]c)?\s*(\d{1,2})\s*(?:gi[oờ]|g|h|:)\s*(\d{2})?/i, '07:00'), chieu: tm(/chi[eề]u\s*(?:l[uú]c)?\s*(\d{1,2})\s*(?:gi[oờ]|g|h|:)\s*(\d{2})?/i, '13:30'), toi: '18:00' }
+  const place = (sec.match(/đ[iị]a đi[eể]m[^:\n]*:\s*([^\n]+)/i)?.[1] || '').replace(/[.\s]+$/, '').trim()
+  const match = buildShortMatcher(profiles)
+  const today = new Date().toISOString().slice(0, 10)
+  const slots = []
+  let date = '', ses = '', on = false
+  for (const line of sec.split('\n')) {
+    if (/h[oọ],?\s*t[eê]n c[aá]n b[oộ]|s[oố] l[uư][oợ]t/i.test(line)) { on = true; continue }
+    if (!on) continue
+    if (/^\s*-?\s*ghi ch[uú]/i.test(line)) break
+    const cells = line.split(/\t|\s\|\s/).map((c) => c.trim()).filter(Boolean)
+    let names = null
+    for (const c of cells) {
+      const d = parseDate(c)
+      if (d && /^\d{1,2}[/.-]\d{1,2}[/.-]\d{2,4}$/.test(c)) { date = d; continue }
+      if (/^s[aá]ng$/i.test(c)) { ses = 'sang'; continue }
+      if (/^chi[eề]u$/i.test(c)) { ses = 'chieu'; continue }
+      if (/^t[oố]i$/i.test(c)) { ses = 'toi'; continue }
+      if (/^[\d\s+]+$/.test(c)) continue
+      const toks = c.split(/[,;\n]|\s-\s|\svà\s/i).map((x) => x.trim()).filter(Boolean)
+      const ids = toks.map((x) => match(x))
+      if (ids.some(Boolean) || toks.length > 1) names = { people: ids.filter(Boolean), unmatched: toks.filter((_, i) => !ids[i]) }
+    }
+    if (!names || !date) continue
+    if (date < today) continue
+    const label = { sang: 'sáng', chieu: 'chiều', toi: 'tối' }[ses] || ''
+    slots.push({ key: Math.random(), role: 'Coi thi', date, time: T[ses] || T.sang, subject: `Buổi ${label}`.trim(), cls: '', room: place, duration: 240,
+      people: [...new Set(names.people)], unmatched: names.unmatched, raw: line.slice(0, 200) })
+  }
+  return { slots, info }
 }

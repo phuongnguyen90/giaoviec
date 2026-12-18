@@ -5,8 +5,8 @@ import { useApp } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { QUICK_GROUPS } from '../lib/constants'
 import { analyzeInfo, ocrImage } from '../lib/infoscan'
-import { DOC_TYPES, extractDocxMeta, extractPdfMeta, extractPdfRows, sha256 } from '../lib/pdfmeta'
-import { parseExamFile } from '../lib/exam'
+import { DOC_TYPES, extractDocMeta, extractDocxMeta, extractPdfMeta, extractPdfRows, sha256 } from '../lib/pdfmeta'
+import { parseDispatch, parseExamFile } from '../lib/exam'
 import { displayName, fmtSize, roleName, toLocalInput, userRoles, issuableUnits, ISSUING_UNITS } from '../lib/utils'
 
 const DOCS = 'docs'
@@ -45,20 +45,28 @@ export default function DocDrafts({ drafts, setDrafts, onDone, forceMode }) {
       const isSheet = /\.(xlsx|xls|csv)$/i.test(f.name)
       const examHint = isSheet || /coi[\s_-]*thi|l[iị]ch[\s_-]*thi/i.test(f.name)
       const [meta, hash] = await Promise.all([
-        isPdf ? extractPdfMeta(f) : /\.docx$/i.test(f.name) ? extractDocxMeta(f) : Promise.resolve({ summary: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), scanned: !isSheet }),
+        isPdf ? extractPdfMeta(f) : /\.docx$/i.test(f.name) ? extractDocxMeta(f)
+          : /\.doc$/i.test(f.name) ? supabase.auth.getSession().then(({ data }) => extractDocMeta(f, data.session?.access_token || ''))
+          : Promise.resolve({ summary: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), scanned: !isSheet }),
         sha256(f),
       ])
       const dup = (await supabase.from('documents').select('id, file_path').eq('file_hash', hash).limit(1)).data?.[0] || null
       let slots = []
       const examLike = forceMode === 'exam' || examHint || /coi thi|lịch thi/i.test(meta.excerpt || '')
       if (examLike) {
-        try { slots = await parseExamFile(f, activeProfiles, isPdf ? await extractPdfRows(f) : null) } catch { slots = [] }
+        try {
+          const pdfRows = isPdf ? await extractPdfRows(f) : null
+          const full = meta.text || (pdfRows ? pdfRows.map((r) => r.join('\t')).join('\n') : '')
+          const dp = full ? parseDispatch(full, activeProfiles) : null
+          if (dp) { slots = dp.slots; slots.info = dp.info }
+          else slots = await parseExamFile(f, activeProfiles, pdfRows)
+        } catch { slots = [] }
       }
       const dl = meta.deadline
       const auto = dl ? { deadline_hint: dl.quote, due_date: dl.date, deadline: `${dl.date}T${dl.time || '17:00'}` } : {}
       setItems((s) => ({ ...s, [d.key]: base({ ...meta, ...auto, doc_type: meta.doc_type || (examLike ? 'Thông báo' : ''), hash, dup, slots,
         mode: forceMode || (examLike && slots.length ? 'exam' : 'notify'),
-        summary: slots.info?.title ? slots.info.title.charAt(0) + slots.info.title.slice(1).toLocaleLowerCase('vi').replace(/kỳ i\b/, 'kỳ I').replace(/kỳ ii\b/, 'kỳ II') : meta.summary }) }))
+        summary: slots.info?.title ? slots.info.title.charAt(0).toLocaleUpperCase('vi') + slots.info.title.slice(1).toLocaleLowerCase('vi').replace(/kỳ i\b/, 'kỳ I').replace(/kỳ ii\b/, 'kỳ II') : meta.summary }) }))
     })
   }, [drafts]) // eslint-disable-line
 
@@ -318,7 +326,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone, forceMode }) {
                     </table>
                   </div>
                 )}
-                <p className="muted small">Mỗi dòng tạo một việc giao đúng cán bộ trong dòng: Coi thi (hạn = giờ kết thúc buổi thi), Chấm thi (từ ngày bắt đầu chấm), Ra đề / Phản biện đề (hạn nộp đề trước ngày thi). Tên gọi trong lịch được đổi ra họ tên đầy đủ; môn do Phòng Khảo thí phân không hiển thị, nếu phân cho Khoa thì giao cho giáo vụ khoa.</p>
+                <p className="muted small">Mỗi dòng tạo một việc giao đúng cán bộ: Coi thi (theo buổi), Ra đề / Phản biện đề (hạn nộp trước ngày thi 2 tuần). Mỗi cán bộ được nhắc trên trang "Việc của tôi" và qua email: chiều hôm trước (theo ngày) và tối Chủ nhật (lịch cả tuần). Tên gọi được đổi ra họ tên đầy đủ; môn do Phòng Khảo thí phân không hiển thị, nếu phân cho Khoa thì giao cho giáo vụ.</p>
               </div>
             )}
           </div>

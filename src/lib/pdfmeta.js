@@ -133,11 +133,31 @@ export async function extractDocxMeta(file) {
   try {
     const JSZip = (await import('jszip')).default
     const zip = await JSZip.loadAsync(await file.arrayBuffer())
-    const xml = await zip.file('word/document.xml').async('string')
+    let xml = await zip.file('word/document.xml').async('string')
+    // mỗi hàng bảng → một dòng, các ô cách nhau bằng tab (để đọc được bảng phân công)
+    const cellText = (c) => [...c.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((x) => x[1]).join('')
+    xml = xml.replace(/<w:tr[ >][\s\S]*?<\/w:tr>/g, (tr) => `<w:p><w:r><w:t>${tr.split(/<\/w:tc>/).slice(0, -1).map((c) => c.split(/<\/w:p>/).map(cellText).filter(Boolean).join(' ')).join('\t')}</w:t></w:r></w:p>`)
     const lines = xml.split(/<\/w:p>/).map((p) => [...p.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((x) => x[1]).join('')
       .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/\s+/g, ' ').trim()).filter(Boolean)
     // phần đầu dạng bảng 2 cột: tách quốc hiệu khỏi tên cơ quan
-    return { ...parseMeta(lines, file.name), scanned: false }
+    return { ...parseMeta(lines, file.name), text: lines.join('\n'), scanned: false }
+  } catch {
+    return { ...parseMeta([], file.name), scanned: true }
+  }
+}
+
+// Word đời cũ (.doc): nhờ máy chủ đọc chữ (giữ nguyên tab giữa các ô bảng)
+export async function extractDocMeta(file, token) {
+  try {
+    const buf = new Uint8Array(await file.arrayBuffer())
+    let bin = ''
+    for (let i = 0; i < buf.length; i += 0x8000) bin += String.fromCharCode.apply(null, buf.subarray(i, i + 0x8000))
+    const r = await fetch('/api/doc-text', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${token}` }, body: JSON.stringify({ data: btoa(bin) }) })
+    const j = await r.json()
+    if (!r.ok) throw new Error(j.error)
+    const text = j.text || ''
+    const lines = text.split(/\n/).map((l) => l.replace(/[ \u00a0]+/g, ' ').trim()).filter(Boolean)
+    return { ...parseMeta(lines.map((l) => l.replace(/\t+/g, ' ').trim()), file.name), text, scanned: false }
   } catch {
     return { ...parseMeta([], file.name), scanned: true }
   }

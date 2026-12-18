@@ -1,4 +1,24 @@
 {
-  "functions": { "api/*.js": { "maxDuration": 60, "memory": 1024 } },
-  "rewrites": [{ "source": "/((?!api/).*)", "destination": "/index.html" }]
+  "functions": {
+    "api/*.js": {
+      "maxDuration": 60,
+      "memory": 1024
+    }
+  },
+  "rewrites": [
+    {
+      "source": "/((?!api/).*)",
+      "destination": "/index.html"
+    }
+  ],
+  "crons": [
+    {
+      "path": "/api/remind?kind=day",
+      "schedule": "0 10 * * *"
+    },
+    {
+      "path": "/api/remind?kind=week",
+      "schedule": "0 12 * * 0"
+    }
+  ]
 }

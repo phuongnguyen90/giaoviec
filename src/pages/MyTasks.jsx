@@ -61,6 +61,8 @@ export default function MyTasks() {
         </button>
       </div>
 
+      <ExamReminder tasks={tasks} me={me} onOpen={setOpenId} />
+
       {(overdue > 0 || soon > 0 || extToReview > 0 || toApprove > 0 || (tab === 'mine' && returnedMine.length > 0)) && (
         <div className="alerts">
           {tab === 'mine' && returnedMine.map(({ t }) => {
@@ -93,6 +95,30 @@ export default function MyTasks() {
         : <TaskGroups key={tab} groups={groups} mode={tab === 'mine' ? 'mine' : 'board'} onOpen={setOpenId} />}
 
       {openTask && <TaskDetail task={openTask} onClose={() => setOpenId(null)} />}
+    </div>
+  )
+}
+
+// Nhắc lịch coi thi / hạn nộp đề của tôi: hôm nay, ngày mai, 7 ngày tới
+export const REMIND_RE = /^(Coi thi|Ra đề|Phản biện đề):/
+function ExamReminder({ tasks, me, onOpen }) {
+  const day = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime() }
+  const today = day(new Date())
+  const items = tasks.filter((t) => REMIND_RE.test(t.title) && t.task_assignees.some((a) => a.user_id === me.id && !a.done_at))
+    .map((t) => ({ t, diff: Math.round((day(t.deadline) - today) / 86400000) }))
+    .filter((x) => x.diff >= 0 && x.diff <= 7)
+    .sort((a, b) => new Date(a.t.deadline) - new Date(b.t.deadline))
+  if (!items.length) return null
+  const when = (d) => (d === 0 ? 'Hôm nay' : d === 1 ? 'Ngày mai' : `${d} ngày nữa`)
+  return (
+    <div className="exam-remind">
+      <div className="er-head">📅 Lịch coi thi & hạn nộp đề của bạn <span className="muted small">(7 ngày tới)</span></div>
+      {items.map(({ t, diff }) => (
+        <button key={t.id} type="button" className={`er-row ${diff <= 1 ? 'er-hot' : ''}`} onClick={() => onOpen(t.id)}>
+          <span className="er-when">{when(diff)}</span>
+          <span className="er-title">{t.title}</span>
+        </button>
+      ))}
     </div>
   )
 }
