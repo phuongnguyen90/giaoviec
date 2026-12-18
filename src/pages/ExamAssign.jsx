@@ -19,6 +19,7 @@ export default function ExamAssign() {
   const [proc, setProc] = useState({}) // session_id -> [user_id]
   const [busyMsg, setBusyMsg] = useState('')
   const [onlyMine, setOnlyMine] = useState(!canEdit)
+  const [editMode, setEditMode] = useState(false)
   const rid = sp.get('dot') || rounds[0]?.id
   const round = rounds.find((r) => r.id === rid)
 
@@ -252,19 +253,25 @@ export default function ExamAssign() {
                 <span className="spacer" />
                 {canEdit && sessions.length > 0 && <>
                   <button className="btn btn-sm btn-auto" disabled={!!busyMsg} onClick={() => runAuto(false)} title="Lấp các chỗ còn trống, chia đều số buổi, tránh trùng buổi và người đang bận">✨ Tự phân chỗ trống</button>
-                  <button className="btn btn-xs" disabled={!!busyMsg} onClick={() => runAuto(true)}>↻ Phân lại từ đầu</button>
+                  <button className="btn btn-xs" disabled={!!busyMsg} onClick={() => runAuto(true)}>↻ Phân lại</button>
+                  <button className={`btn btn-xs ${editMode ? 'on' : ''}`} onClick={() => setEditMode(!editMode)} title="Sửa buổi, phòng, số lượt">{editMode ? '✓ Xong' : '✎ Sửa buổi'}</button>
                 </>}
               </div>
               {busyMsg && <div className="muted small"><span className="spinner" /> {busyMsg}</div>}
               {shown.length === 0 && <Empty>{onlyMine ? 'Bạn chưa có buổi coi thi nào trong đợt này.' : 'Chưa có buổi thi — thêm buổi ở khung phía trên.'}</Empty>}
               {shown.map(([d, list]) => (
                 <div key={d} className={`ea-day ${d < todayISO() ? 'ea-past' : ''}`}>
-                  <div className="ea-dayh"><b>{weekday(d)}</b> {fmtD(d)}</div>
-                  {list.map((s) => (
-                    <SessionCard key={s.id} s={s} people={proc[s.id] || []} canEdit={canEdit} pool={pool} lecturers={lecturers} names={names} byId={byId} me={me}
-                      clash={(u) => sessions.some((x) => x.id !== s.id && x.exam_date === s.exam_date && x.session === s.session && (proc[x.id] || []).includes(u))}
-                      busy={(u) => busy(u, s.exam_date, s.session)} stats={stats}
-                      onUpd={(f) => updSession(s.id, f)} onDel={() => delSession(s.id)} onPeople={(ids) => setPeople(s.id, ids)} />
+                  {SESSIONS.filter((x) => list.some((s) => s.session === x)).map((ses) => (
+                    <div key={ses} className="ea-slot">
+                      <div className="ea-sloth"><b>{weekday(d)}</b> {fmtD(d)} · <span className={`ea-ses-${ses === 'sáng' ? 's' : ses === 'chiều' ? 'c' : 't'}`}>{ses[0].toUpperCase() + ses.slice(1)}</span>
+                        <span className="muted"> {String(round[{ 'sáng': 't_sang', 'chiều': 't_chieu', 'tối': 't_toi' }[ses]]).slice(0, 5)}</span></div>
+                      {list.filter((s) => s.session === ses).map((s) => (
+                        <SessionCard key={s.id} s={s} people={proc[s.id] || []} canEdit={canEdit} edit={canEdit && editMode} pool={pool} lecturers={lecturers} names={names} byId={byId} me={me}
+                          clash={(u) => sessions.some((x) => x.id !== s.id && x.exam_date === s.exam_date && x.session === s.session && (proc[x.id] || []).includes(u))}
+                          busy={(u) => busy(u, s.exam_date, s.session)} stats={stats}
+                          onUpd={(f) => updSession(s.id, f)} onDel={() => delSession(s.id)} onPeople={(ids) => setPeople(s.id, ids)} />
+                      ))}
+                    </div>
                   ))}
                 </div>
               ))}
@@ -306,50 +313,50 @@ export default function ExamAssign() {
   )
 }
 
-function SessionCard({ s, people, canEdit, pool, lecturers, names, byId, me, clash, busy, stats, onUpd, onDel, onPeople }) {
+function SessionCard({ s, people, canEdit, edit, pool, lecturers, names, byId, me, clash, busy, stats, onUpd, onDel, onPeople }) {
+  const [adding, setAdding] = useState(false)
   const lack = s.need - people.length
   const oral = /v[aấ]n đ[aá]p|th[uự]c h[aà]nh/i.test(s.form || '')
   const opts = lecturers.filter((p) => !people.includes(p.id))
     .map((p) => ({ p, b: busy(p.id), c: clash(p.id), inPool: pool.includes(p.id) }))
     .sort((a, b) => Number(!!(a.b.length || a.c)) - Number(!!(b.b.length || b.c)) || Number(!a.inPool) - Number(!b.inPool) || (stats[a.p.id]?.total || 0) - (stats[b.p.id]?.total || 0))
   return (
-    <div className={`ea-card ${lack > 0 ? 'lack' : 'full'} ${people.includes(me.id) ? 'mine' : ''}`}>
-      <div className="ea-ch">
-        {canEdit ? (
-          <>
-            <select className="input input-xs ea-ses" value={s.session} onChange={(e) => onUpd({ session: e.target.value })}>{SESSIONS.map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select>
-            <span className="ea-subj" title={[s.subject, s.cls, s.form, s.students && s.students + ' SV'].filter(Boolean).join(' · ')}>
-              <b>{s.subject || 'Buổi ' + s.session}</b>{s.cls && <span className="muted"> · {s.cls}</span>}{oral && <span className="ea-tag-cham">coi + chấm</span>}
-            </span>
-            <input className="input input-xs ea-roomin" placeholder="Phòng" defaultValue={s.room} key={s.id + s.room} onBlur={(e) => e.target.value !== s.room && onUpd({ room: e.target.value.trim() })} />
-            <label className="ea-need" title="Số lượt cán bộ coi thi cần">
-              <input className="input input-xs" type="number" min="1" max="60" value={s.need} onChange={(e) => onUpd({ need: Math.max(1, +e.target.value || 1) })} /> lượt
-            </label>
-            <button className="link small text-red" onClick={() => confirm('Xoá buổi này?') && onDel()}>✕</button>
-          </>
-        ) : (
-          <><b className="ea-sesv">{s.session[0].toUpperCase() + s.session.slice(1)}</b><span className="ea-subj"><b>{s.subject || 'Buổi ' + s.session}</b>{s.cls && <span className="muted"> · {s.cls}</span>}{oral && <span className="ea-tag-cham">coi + chấm</span>}</span>{s.room && <span className="muted small">P. {s.room}</span>}</>
+    <div className={`ea-row ${lack > 0 ? 'lack' : ''} ${people.includes(me.id) ? 'mine' : ''}`}>
+      <div className="ea-room-c">
+        {edit ? <input className="input input-xs" placeholder="Phòng" defaultValue={s.room} key={s.id + s.room} onBlur={(e) => e.target.value !== s.room && onUpd({ room: e.target.value.trim() })} />
+          : <span className="ea-roomb">{s.room || '—'}</span>}
+      </div>
+      <div className="ea-what">
+        <div className="ea-subj2">{s.subject || 'Coi thi'}{oral && <span className="ea-tag-cham">coi + chấm</span>}</div>
+        {(s.cls || s.form) && <div className="ea-meta">{[s.cls, s.form, s.duration && s.duration + "'"].filter(Boolean).join(' · ')}</div>}
+        {edit && (
+          <div className="ea-editrow">
+            <select className="input input-xs" value={s.session} onChange={(e) => onUpd({ session: e.target.value })}>{SESSIONS.map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select>
+            <input className="input input-xs" type="date" value={s.exam_date} onChange={(e) => e.target.value && onUpd({ exam_date: e.target.value })} />
+            <label className="ea-need"><input className="input input-xs" type="number" min="1" max="60" value={s.need} onChange={(e) => onUpd({ need: Math.max(1, +e.target.value || 1) })} /> người</label>
+            <button className="link small text-red" onClick={() => confirm('Xoá phòng thi này?') && onDel()}>Xoá</button>
+          </div>
         )}
-        <span className={`ea-cnt ${lack > 0 ? 'lack' : lack < 0 ? 'over' : 'ok'}`}>{people.length}/{s.need}</span>
       </div>
       <div className="ea-people">
         {people.map((u) => {
           const b = busy(u), c = clash(u)
           return (
-            <span key={u} className={`chip chip-xs ea-chip ${u === me.id ? 'me' : ''} ${b.length || c ? 'warn' : ''}`} title={`${displayName(byId[u])}${b.length ? ' — bận: ' + b.join(', ') : ''}${c ? ' — đã coi buổi khác cùng giờ' : ''}`}>
-              {names[u] || displayName(byId[u])}{(b.length > 0 || c) && ' ⚠'}
-              {canEdit && <button type="button" onClick={() => onPeople(people.filter((x) => x !== u))}>✕</button>}
+            <span key={u} className={`ea-p ${u === me.id ? 'me' : ''} ${b.length || c ? 'warn' : ''}`} title={`${displayName(byId[u])}${b.length ? ' — bận: ' + b.join(', ') : ''}${c ? ' — trùng buổi' : ''}`}>
+              {names[u] || displayName(byId[u])}
+              {canEdit && <button type="button" onClick={() => onPeople(people.filter((x) => x !== u))} aria-label="Bỏ">×</button>}
             </span>
           )
         })}
-        {canEdit && s.unmatched?.length > 0 && <span className="ea-unm" title="Tên trong file chưa khớp ai trong khoa">⚠ chưa nhận ra: {s.unmatched.join(', ')}</span>}
-        {canEdit && (
-          <select className="input input-xs ea-add" value="" onChange={(e) => e.target.value && onPeople([...people, e.target.value])}>
-            <option value="">＋ Thêm…</option>
-            {opts.map(({ p, b, c, inPool }) => <option key={p.id} value={p.id}>{displayName(p)} · {stats[p.id]?.total || 0} buổi{c ? ' · trùng buổi' : b.length ? ' · bận: ' + b[0] : !inPool ? ' · ngoài danh sách' : ''}</option>)}
-          </select>
-        )}
+        {canEdit && s.unmatched?.length > 0 && <span className="ea-unm" title="Tên trong file chưa khớp ai trong khoa">⚠ {s.unmatched.join(', ')}</span>}
+        {canEdit && (adding
+          ? <select className="input input-xs ea-add" autoFocus value="" onBlur={() => setAdding(false)} onChange={(e) => { if (e.target.value) onPeople([...people, e.target.value]); setAdding(false) }}>
+              <option value="">Chọn cán bộ…</option>
+              {opts.map(({ p, b, c, inPool }) => <option key={p.id} value={p.id}>{displayName(p)} · {stats[p.id]?.total || 0} buổi{c ? ' · trùng buổi' : b.length ? ' · bận' : !inPool ? ' · ngoài DS' : ''}</option>)}
+            </select>
+          : lack > 0 && <button type="button" className="ea-plus" onClick={() => setAdding(true)} title="Thêm cán bộ">＋</button>)}
       </div>
+      <span className={`ea-cnt ${lack > 0 ? 'lack' : lack < 0 ? 'over' : 'ok'}`}>{people.length}/{s.need}</span>
     </div>
   )
 }
