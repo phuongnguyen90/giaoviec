@@ -67,8 +67,8 @@ export default function ReviewModal({ task, a, onClose, initial = 'redo' }) {
           <div className="rvm-actions">
             <button className="btn btn-ghost" onClick={onClose}>Đóng</button>
             <span className="spacer" />
-            <button className={`btn ${initial === 'redo' ? 'btn-warn' : ''}`} disabled={busy || !canDecide} onClick={() => send(false)}>↻ Gửi đề nghị làm lại</button>
-            <button className={`btn ${initial === 'ok' ? 'btn-primary' : ''}`} disabled={busy || !canDecide} onClick={() => send(true)}>✓ Đạt{note.trim() || files.length ? ' (kèm nhận xét)' : ''}</button>
+            <button className="btn btn-warn-ghost" disabled={busy || !canDecide} onClick={() => send(false)}>↻ Gửi đề nghị làm lại</button>
+            <button className="btn btn-primary" disabled={busy || !canDecide} onClick={() => send(true)}>✓ Đạt{note.trim() || files.length ? ' (kèm nhận xét)' : ''}</button>
           </div>
           {!canDecide && <p className="muted small">Người thực hiện chưa nộp kết quả.</p>}
         </section>
