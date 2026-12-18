@@ -10,12 +10,14 @@ import TaskForm from './pages/TaskForm'
 import Stats from './pages/Stats'
 import Admin from './pages/Admin'
 import Profile from './pages/Profile'
+import ForcePassword from './pages/ForcePassword'
 
 export default function App() {
   const { session, me } = useApp()
   if (session === undefined || (session && me === null)) return <div className="splash"><span className="spinner" /></div>
   if (!session) return <Login />
   if (!me?.active) return <Pending />
+  if (me.must_change_password) return <ForcePassword />
   const manager = canAssign(me)
   return (
     <Routes>

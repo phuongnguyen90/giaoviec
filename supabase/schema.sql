@@ -67,6 +67,9 @@ create table if not exists public.evidences (
 );
 create index if not exists evidences_task_idx on public.evidences(task_id);
 
+-- Bắt buộc đổi mật khẩu ở lần đăng nhập đầu (tài khoản do quản trị tạo sẵn)
+alter table public.profiles add column if not exists must_change_password boolean not null default false;
+
 -- ---------------------------------------------------------------------
 -- 3. HÀM KIỂM TRA QUYỀN (security definer để tránh đệ quy RLS)
 -- ---------------------------------------------------------------------
@@ -383,6 +386,13 @@ begin
   where id = p_id;
 end $$;
 
+-- Người dùng xác nhận đã đổi mật khẩu
+create or replace function public.clear_must_change_password() returns void
+language sql security definer set search_path = public as $$
+  update profiles set must_change_password = false where id = auth.uid();
+$$;
+
+grant execute on function public.clear_must_change_password() to authenticated;
 grant execute on function public.create_task(text, text, timestamptz, boolean, text, uuid[]) to authenticated;
 grant execute on function public.update_task(uuid, text, text, timestamptz, boolean, text, uuid[]) to authenticated;
 grant execute on function public.admin_update_profile(uuid, text, text, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean) to authenticated;
