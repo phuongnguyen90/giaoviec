@@ -14,6 +14,7 @@ export function AppProvider({ children }) {
   const [minutes, setMinutes] = useState([])
   const [extensions, setExtensions] = useState([])
   const [docUnread, setDocUnread] = useState(0)
+  const [confBadge, setConfBadge] = useState(0)
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState(null)
 
@@ -29,6 +30,19 @@ export function AppProvider({ children }) {
     setTimeout(() => setToast((t) => (t?.id === id ? null : t)), 3800)
   }, [])
 
+  // Số việc hội thảo cần xử lý: lời mời/phản biện chưa nộp, bài cần sửa/nộp bản cuối, bài chờ Ban tổ chức xử lý
+  const loadConfBadge = useCallback(async (uid) => {
+    const [r, p] = await Promise.all([
+      supabase.rpc('my_reviews'),
+      supabase.from('papers').select('author_id, status, conferences(chair_id, secretary_id, created_by)'),
+    ])
+    const rv = (r.data || []).filter((x) => x.review_status === 'assigned' || x.review_status === 'accepted').length
+    const pp = (p.data || []).filter((x) => (x.author_id === uid && ['revision', 'accepted'].includes(x.status))
+      || (x.author_id !== uid && ['submitted', 'revised', 'reviewed'].includes(x.status)
+          && [x.conferences?.chair_id, x.conferences?.secretary_id, x.conferences?.created_by].includes(uid))).length
+    setConfBadge(rv + pp)
+  }, [])
+
   const loadAll = useCallback(async () => {
     if (!session) {
       setMe(null); setProfiles([]); setTasks([]); setLeaves([]); setMinutes([]); setExtensions([])
@@ -38,6 +52,7 @@ export function AppProvider({ children }) {
     const uid = session.user.id
     const { data: mine } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
     setMe(mine || { id: uid, email: session.user.email, full_name: '', active: false })
+    if (mine?.active || mine?.is_external) loadConfBadge(uid)
     if (mine?.active) {
       const [p, t, l, m, x] = await Promise.all([
         supabase.from('profiles').select('*').order('full_name'),
@@ -52,11 +67,11 @@ export function AppProvider({ children }) {
       setMinutes(m.data || [])
       if (p.error) notify(p.error.message, 'err')
       if (t.error) notify(t.error.message, 'err')
-      setProfiles(p.data || [])
+      setProfiles((p.data || []).filter((x) => !x.is_external))
       setTasks(t.data || [])
     }
     setLoading(false)
-  }, [session, notify])
+  }, [session, notify, loadConfBadge])
 
   useEffect(() => { loadAll() }, [loadAll])
 
@@ -145,7 +160,7 @@ export function AppProvider({ children }) {
   }, [loadAll, notify])
 
   const value = {
-    session, me, profiles, activeProfiles, byId, tasks, leaves, minutes, extensions, docUnread, setDocUnread, loading, toast,
+    session, me, profiles, activeProfiles, byId, tasks, leaves, minutes, extensions, docUnread, setDocUnread, confBadge, loading, toast,
     reload: loadAll, notify, setDone, saveNote, uploadEvidence, deleteEvidence, openEvidence, deleteTask,
     signOut: () => supabase.auth.signOut(),
   }

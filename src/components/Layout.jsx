@@ -5,7 +5,7 @@ import { canAssign, canReviewLeave, displayName, isAcademic, roleBadges, assigne
 import Icon from './Icons'
 
 export default function Layout() {
-  const { me, byId, signOut, toast, loading, tasks, leaves, extensions, minutes, docUnread } = useApp()
+  const { me, byId, signOut, toast, loading, tasks, leaves, extensions, minutes, docUnread, confBadge } = useApp()
   const [open, setOpen] = useState(false)
   const manager = canAssign(me)
 
@@ -29,15 +29,23 @@ export default function Layout() {
       { to: '/van-ban', label: 'Văn bản triển khai', icon: 'doc', badge: docUnread || null, hot: docUnread > 0 },
       { to: '/bien-ban', label: 'Họp & Biên bản', icon: 'minutes', badge: minuteBadge || null, hot: minuteBadge > 0 },
     ] },
+    { sec: 'Khoa học', items: [
+      { to: '/hoi-thao', label: 'Hội thảo khoa học', icon: 'conf', badge: confBadge || null, hot: confBadge > 0 },
+    ] },
     { sec: 'Giảng dạy', items: [
       { to: '/nghi-day', label: 'Nghỉ dạy – Dạy bù', icon: 'leave', badge: leaveBadge || null, hot: leaveBadge > 0 },
     ] },
     { sec: 'Quản lý', items: [
       manager && { to: '/thong-ke', label: 'Thống kê', icon: 'stats' },
       me.is_admin && { to: '/quan-tri', label: 'Người dùng', icon: 'users' },
+      (me.is_admin || me.is_dean) && { to: '/nhat-ky', label: 'Nhật ký sửa / xoá', icon: 'history' },
       { to: '/ho-so', label: 'Hồ sơ cá nhân', icon: 'user' },
     ] },
   ]
+  const navGroups = me.is_external ? [
+    { sec: 'Hội thảo', items: [{ to: '/hoi-thao', label: 'Hội thảo khoa học', icon: 'conf', badge: confBadge || null, hot: confBadge > 0 }] },
+    { sec: 'Tài khoản', items: [{ to: '/ho-so', label: 'Hồ sơ cá nhân', icon: 'user' }] },
+  ] : groups
 
   return (
     <div className="shell">
@@ -59,12 +67,13 @@ export default function Layout() {
         <div className="me-card">
           <div className="me-name">{displayName(me)}</div>
           <div className="me-roles">
+            {me.is_external ? <span className="tag">{me.affiliation || 'Tác giả ngoài khoa'}</span> : <>
             <span className="tag">Giảng viên</span>
-            {roleBadges(me).map((r) => <span key={r} className="tag tag-role">{r}</span>)}
+            {roleBadges(me).map((r) => <span key={r} className="tag tag-role">{r}</span>)}</>}
           </div>
         </div>
         <nav>
-          {groups.map((g) => {
+          {navGroups.map((g) => {
             const items = g.items.filter(Boolean)
             if (!items.length) return null
             return (

@@ -4,6 +4,16 @@ delete from public.documents where summary like '[Mẫu]%';
 delete from public.minutes where title like '[Mẫu]%';
 delete from public.leave_requests where course like '[Mẫu]%';
 
+-- Hội thảo mẫu và 2 tài khoản mẫu ngoài khoa
+do $$ begin
+  if to_regclass('public.conferences') is not null then
+    delete from conferences where title like '[Mẫu]%';
+    delete from auth.users where email in ('tacgia.mau@example.com', 'phanbien.mau@example.com')
+      and not exists (select 1 from papers p join profiles f on f.id = p.author_id where f.email in ('tacgia.mau@example.com', 'phanbien.mau@example.com'))
+      and not exists (select 1 from reviews r join profiles f on f.id = r.reviewer_id where f.email in ('tacgia.mau@example.com', 'phanbien.mau@example.com'));
+  end if;
+end $$;
+
 -- Tính lại bộ đếm số văn bản / biên bản theo dữ liệu còn lại (để số thật bắt đầu đúng thứ tự)
 do $$ begin
   if to_regclass('public.doc_counters') is not null then

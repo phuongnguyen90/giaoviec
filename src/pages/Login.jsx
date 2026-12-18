@@ -2,8 +2,9 @@ import { useState } from 'react'
 import { supabase } from '../lib/supabase'
 
 export default function Login() {
-  const [mode, setMode] = useState('login')
-  const [f, setF] = useState({ email: '', password: '', password2: '', phone: '', full_name: '', title: 'ThS.' })
+  const qs = new URLSearchParams(window.location.search)
+  const [mode, setMode] = useState(qs.has('tac-gia') ? 'author' : 'login')
+  const [f, setF] = useState({ email: '', password: '', password2: '', phone: '', full_name: '', title: 'ThS.', affiliation: '' })
   const [msg, setMsg] = useState(null)
   const [busy, setBusy] = useState(false)
   const set = (k) => (e) => setF({ ...f, [k]: e.target.value })
@@ -28,6 +29,15 @@ export default function Login() {
       if (!res.error && !res.data.session) {
         setMsg({ t: 'ok', m: 'Đã đăng ký. Vui lòng kiểm tra email để xác nhận, sau đó đăng nhập.' })
       }
+    } else if (mode === 'author') {
+      if (!f.full_name.trim() || !f.affiliation.trim()) { setBusy(false); return setMsg({ t: 'err', m: 'Vui lòng nhập họ tên và đơn vị công tác' }) }
+      if (f.password.length < 8) { setBusy(false); return setMsg({ t: 'err', m: 'Mật khẩu tối thiểu 8 ký tự' }) }
+      if (f.password !== f.password2) { setBusy(false); return setMsg({ t: 'err', m: 'Hai lần nhập mật khẩu không khớp' }) }
+      res = await supabase.auth.signUp({
+        email, password: f.password,
+        options: { data: { full_name: f.full_name.trim(), title: f.title.trim(), affiliation: f.affiliation.trim(), external: true } },
+      })
+      if (!res.error && !res.data.session) setMsg({ t: 'ok', m: 'Đã đăng ký. Vui lòng kiểm tra email để xác nhận, sau đó đăng nhập.' })
     } else {
       res = await supabase.auth.resetPasswordForEmail(email, { redirectTo: window.location.origin + '/ho-so' })
       if (!res.error) setMsg({ t: 'ok', m: 'Đã gửi email đặt lại mật khẩu (nếu email tồn tại).' })
@@ -50,7 +60,8 @@ export default function Login() {
           <button type="button" className={mode === 'login' ? 'on' : ''} onClick={() => setMode('login')}>Đăng nhập</button>
           <button type="button" className={mode === 'activate' ? 'on' : ''} onClick={() => setMode('activate')}>Kích hoạt lần đầu</button>
         </div>
-        {mode === 'signup' && (
+        {mode === 'author' && <div className="alert alert-info">Tài khoản dành cho <b>tác giả, phản biện ngoài Khoa CNTT</b>: chỉ dùng để nộp bài, phản biện và theo dõi hội thảo.</div>}
+        {(mode === 'signup' || mode === 'author') && (
           <div className="grid-2">
             <label className="field" style={{ maxWidth: 110 }}>Học vị
               <input className="input" value={f.title} onChange={set('title')} placeholder="ThS." />
@@ -59,6 +70,11 @@ export default function Login() {
               <input className="input" value={f.full_name} onChange={set('full_name')} required />
             </label>
           </div>
+        )}
+        {mode === 'author' && (
+          <label className="field">Đơn vị công tác
+            <input className="input" value={f.affiliation} onChange={set('affiliation')} placeholder="VD: Trường Đại học Bách khoa – ĐH Đà Nẵng" required />
+          </label>
         )}
         <label className="field">Email
           <input className="input" type="email" value={f.email} onChange={set('email')} required autoComplete="email" />
@@ -74,14 +90,14 @@ export default function Login() {
               autoComplete={mode === 'login' ? 'current-password' : 'new-password'} />
           </label>
         )}
-        {mode === 'activate' && (
-          <label className="field">Nhập lại mật khẩu mới
+        {(mode === 'activate' || mode === 'author') && (
+          <label className="field">Nhập lại mật khẩu{mode === 'activate' ? ' mới' : ''}
             <input className="input" type="password" minLength={8} value={f.password2} onChange={set('password2')} required autoComplete="new-password" />
           </label>
         )}
         {msg && <div className={`alert alert-${msg.t}`}>{msg.m}</div>}
         <button className="btn btn-primary btn-block" disabled={busy}>
-          {busy ? 'Đang xử lý…' : mode === 'login' ? 'Đăng nhập' : mode === 'activate' ? 'Kích hoạt và đăng nhập' : mode === 'signup' ? 'Tạo tài khoản' : 'Gửi email đặt lại'}
+          {busy ? 'Đang xử lý…' : mode === 'login' ? 'Đăng nhập' : mode === 'activate' ? 'Kích hoạt và đăng nhập' : mode === 'signup' ? 'Tạo tài khoản' : mode === 'author' ? 'Đăng ký tài khoản tác giả' : 'Gửi email đặt lại'}
         </button>
         <div className="auth-foot">
           {mode === 'reset'
@@ -91,6 +107,8 @@ export default function Login() {
         {mode === 'activate' && <p className="muted small">Dành cho giảng viên Khoa CNTT đăng nhập lần đầu: nhập email trường và số di động để xác minh, sau đó tự đặt mật khẩu (tối thiểu 8 ký tự, không chỉ gồm chữ số).</p>}
         {mode === 'login' && <p className="muted small">Lần đầu sử dụng? Chọn <button type="button" className="link" onClick={() => setMode('activate')}>Kích hoạt lần đầu</button>. Người ngoài danh sách: <button type="button" className="link" onClick={() => setMode('signup')}>đăng ký</button> và chờ Quản trị viên duyệt.</p>}
         {mode === 'signup' && <p className="muted small">Tài khoản mới cần Quản trị viên duyệt và xếp bộ môn trước khi sử dụng.</p>}
+        {mode !== 'author' && <p className="muted small">Tác giả, phản biện ngoài khoa tham gia hội thảo: <button type="button" className="link" onClick={() => setMode('author')}>đăng ký tài khoản tác giả</button>.</p>}
+        {mode === 'author' && <p className="muted small">Đã có tài khoản? <button type="button" className="link" onClick={() => setMode('login')}>Đăng nhập</button>.</p>}
       </form>
     </div>
   )
