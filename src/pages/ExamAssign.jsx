@@ -6,7 +6,8 @@ import { displayName, normalize, shortName, userRoles } from '../lib/utils'
 import { exportXlsx } from '../lib/excel'
 import { SESSIONS, autoAssign, busyMap, callNames, fmtD, sessionOrder, weekday } from '../lib/examAssign'
 import { Empty } from '../components/ui'
-import { readExamRows } from '../lib/exam'
+import { parseDispatch, readExamRows } from '../lib/exam'
+import { extractDocMeta, extractDocxMeta, extractPdfRows } from '../lib/pdfmeta'
 
 const todayISO = () => new Date().toISOString().slice(0, 10)
 
@@ -20,6 +21,7 @@ export default function ExamAssign() {
   const [busyMsg, setBusyMsg] = useState('')
   const [onlyMine, setOnlyMine] = useState(!canEdit)
   const [editMode, setEditMode] = useState(false)
+  const [others, setOthers] = useState([]) // lịch của các đợt khác (môn chung / môn riêng) để chống trùng giám thị
   const rid = sp.get('dot') || rounds[0]?.id
   const round = rounds.find((r) => r.id === rid)
 
@@ -35,13 +37,26 @@ export default function ExamAssign() {
     const m = {}; (ps || []).forEach((p) => { (m[p.session_id] ||= []).push(p.user_id) })
     setSessions(ss || []); setProc(m)
   }
+  const loadOthers = async (id) => {
+    const from = new Date(Date.now() - 86400000).toISOString().slice(0, 10)
+    const { data: ss } = await supabase.from('exam_sessions').select('id, round_id, exam_date, session, kind, subject, room').gte('exam_date', from)
+    const list = (ss || []).filter((x) => x.round_id !== id)
+    const ids = list.map((x) => x.id)
+    const { data: ps } = ids.length ? await supabase.from('exam_proctors').select('*').in('session_id', ids) : { data: [] }
+    const byS = Object.fromEntries(list.map((x) => [x.id, x]))
+    setOthers((ps || []).filter((p) => byS[p.session_id]).map((p) => ({ ...byS[p.session_id], user_id: p.user_id })))
+  }
   useEffect(() => { loadRounds() }, [])
-  useEffect(() => { loadRound(rid) }, [rid])
+  useEffect(() => { loadRound(rid); loadOthers(rid) }, [rid])
 
   const lecturers = useMemo(() => activeProfiles.filter((p) => !p.is_external), [activeProfiles])
   const pool = useMemo(() => (round?.pool?.length ? round.pool.filter((id) => byId[id]) : lecturers.map((p) => p.id)), [round, lecturers, byId])
   const names = useMemo(() => callNames(lecturers), [lecturers])
-  const busy = useMemo(() => busyMap(leaves), [leaves])
+  const busyLeave = useMemo(() => busyMap(leaves), [leaves])
+  const otherIdx = useMemo(() => { const m = {}; others.forEach((o) => { (m[`${o.user_id}|${o.exam_date}|${o.session}`] ||= []).push(o) }); return m }, [others])
+  // bận = nghỉ dạy / dạy bù trùng buổi, hoặc đã coi thi môn chung / môn riêng ở đợt khác cùng buổi
+  const busy = useMemo(() => (u, d, ses) => [...busyLeave(u, d, ses), ...(otherIdx[`${u}|${d}|${ses}`] || []).map((o) => `trùng lịch ${o.kind === 'chung' ? 'môn chung' : 'môn riêng'}${o.subject ? ' (' + o.subject + ')' : ''}`)], [busyLeave, otherIdx])
+  const conflicts = useMemo(() => sessions.flatMap((s) => (proc[s.id] || []).filter((u) => otherIdx[`${u}|${s.exam_date}|${s.session}`]).map((u) => ({ u, s, o: otherIdx[`${u}|${s.exam_date}|${s.session}`][0] }))), [sessions, proc, otherIdx])
   const sorted = useMemo(() => [...sessions].sort((a, b) => a.exam_date.localeCompare(b.exam_date) || sessionOrder(a.session) - sessionOrder(b.session) || (a.room || '').localeCompare(b.room || '')), [sessions])
   const byDate = useMemo(() => { const g = {}; sorted.forEach((s) => { (g[s.exam_date] ||= []).push(s) }); return Object.entries(g) }, [sorted])
   const stats = useMemo(() => {
@@ -87,7 +102,8 @@ export default function ExamAssign() {
   }
   // Thả file lịch thi → tự tạo đợt (nếu chưa có), thêm phòng thi, lấy sẵn cán bộ trong file, tự phân chỗ còn trống
   const importFile = async (file) => {
-    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) return notify('Chọn file lịch thi Excel (.xlsx)', 'err')
+    if (/\.(docx?|pdf)$/i.test(file.name)) return importDispatch(file)
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) return notify('Chọn file lịch thi (Excel) hoặc phiếu điều động coi thi (Word/PDF)', 'err')
     setBusyMsg('Đang đọc lịch thi…')
     let res
     try { res = await readExamRows(file, lecturers) } catch (e) { setBusyMsg(''); return notify('Không đọc được file: ' + e.message, 'err') }
@@ -96,7 +112,7 @@ export default function ExamAssign() {
     let target = round
     if (!target || sessions.length) {
       const t = info.title ? info.title.charAt(0) + info.title.slice(1).toLocaleLowerCase('vi').replace(/kỳ i\b/, 'kỳ I').replace(/kỳ ii\b/, 'kỳ II') : file.name.replace(/\.[^.]+$/, '')
-      const { data, error } = await supabase.from('exam_rounds').insert({ title: 'Coi thi – ' + t, place: 'Khoa CNTT', source_name: file.name,
+      const { data, error } = await supabase.from('exam_rounds').insert({ title: 'Môn riêng – ' + t, kind: 'rieng', place: 'Khoa CNTT', source_name: file.name,
         ...(info.t_sang ? { t_sang: info.t_sang } : {}), ...(info.t_chieu ? { t_chieu: info.t_chieu } : {}) }).select().single()
       if (error) { setBusyMsg(''); return notify(error.message, 'err') }
       target = data
@@ -117,6 +133,31 @@ export default function ExamAssign() {
     const miss = rows.reduce((n, x) => n + x.unmatched.length, 0)
     notify(`Đã nhập ${rows.length} phòng thi: ${pre.length} lượt lấy từ file, tự phân thêm ${add.length} lượt.`
       + (info.khaothi ? ` Bỏ ${info.khaothi} môn Phòng Khảo thí tổ chức.` : '') + (info.past ? ` Bỏ ${info.past} môn đã thi.` : '') + (miss ? ` ${miss} tên chưa nhận ra — xem ô có dấu ⚠.` : ''))
+  }
+
+  // Phiếu điều động của Phòng Khảo thí (môn chung): lấy phần gửi Khoa CNTT → mỗi buổi một dòng, giữ đúng người được điều động
+  const importDispatch = async (file) => {
+    setBusyMsg('Đang đọc phiếu điều động…')
+    let text = ''
+    try {
+      if (/\.pdf$/i.test(file.name)) text = (await extractPdfRows(file)).map((r) => r.join('\t')).join('\n')
+      else if (/\.docx$/i.test(file.name)) text = (await extractDocxMeta(file)).text || ''
+      else { const { data } = await supabase.auth.getSession(); text = (await extractDocMeta(file, data.session?.access_token || '')).text || '' }
+    } catch { text = '' }
+    const dp = text ? parseDispatch(text, lecturers) : null
+    if (!dp) { setBusyMsg(''); return notify('Không nhận ra phiếu điều động cán bộ coi thi trong tệp này.', 'err') }
+    if (!dp.slots.length) { setBusyMsg(''); return notify(dp.info.noUnit ? 'Phiếu không có phần gửi Khoa CNTT.' : 'Không có buổi coi thi nào sắp tới trong phiếu.', 'err') }
+    const place = dp.slots[0].room || ''
+    const { data: r, error } = await supabase.from('exam_rounds').insert({ title: 'Môn chung – ' + (dp.info.title || file.name.replace(/\.[^.]+$/, '')), kind: 'chung', place, source_name: file.name }).select().single()
+    if (error) { setBusyMsg(''); return notify(error.message, 'err') }
+    const { data: ins, error: e2 } = await supabase.from('exam_sessions').insert(dp.slots.map((x) => ({ round_id: r.id, kind: 'chung', exam_date: x.date, session: x.session || 'sáng',
+      need: Math.max(1, x.people.length + x.unmatched.length), subject: 'Môn chung (Phòng Khảo thí điều động)', room: place, unmatched: x.unmatched }))).select()
+    if (e2) { setBusyMsg(''); return notify(e2.message, 'err') }
+    const pre = []; ins.forEach((s0, i) => dp.slots[i].people.forEach((u) => pre.push({ session_id: s0.id, user_id: u })))
+    if (pre.length) await supabase.from('exam_proctors').insert(pre)
+    await loadRounds(); setSp({ dot: r.id }); setBusyMsg('')
+    const miss = dp.slots.reduce((n, x) => n + x.unmatched.length, 0)
+    notify(`Đã nhập lịch môn chung: ${ins.length} buổi, ${pre.length} lượt cán bộ được điều động.${miss ? ` ${miss} tên chưa nhận ra.` : ''}`)
   }
 
   const setPeople = async (sid, ids) => {
@@ -155,7 +196,7 @@ export default function ExamAssign() {
       const due = new Date(start.getTime() + (s.duration ? (s.duration + 30) * 60000 : (s.session === 'tối' ? 3 : 4) * 3600000))
       const where = s.room || round.place
       const ppl = proc[s.id]
-      const title = `Coi thi: ${s.subject || 'Buổi ' + s.session}${s.cls ? ' – ' + s.cls : ''}${where ? ' – ' + (s.room ? 'P.' : '') + where : ''} – buổi ${s.session} ${fmtD(s.exam_date)} ${t}${oral ? ' (coi + chấm)' : ''}`
+      const title = s.kind === 'chung' ? `Coi thi: Môn chung – ${where || 'Phòng Khảo thí điều động'} – buổi ${s.session} ${fmtD(s.exam_date)} ${t}` : `Coi thi: ${s.subject || 'Buổi ' + s.session}${s.cls ? ' – ' + s.cls : ''}${where ? ' – ' + (s.room ? 'P.' : '') + where : ''} – buổi ${s.session} ${fmtD(s.exam_date)} ${t}${oral ? ' (coi + chấm)' : ''}`
       const desc = `${round.title}. ${s.subject ? `Học phần ${s.subject}${s.cls ? ', lớp ' + s.cls : ''}${s.form ? ', hình thức ' + s.form.toLowerCase() : ''}${s.duration ? ' (' + s.duration + ' phút)' : ''}. ` : ''}${oral ? 'Coi thi kiêm chấm thi. ' : ''}Coi thi buổi ${s.session} ${weekday(s.exam_date)} ${fmtD(s.exam_date)}, có mặt lúc ${t}${where ? ' tại ' + where : ''}.`
         + (ppl.length > 1 ? ` Cùng coi: ${ppl.map((u) => displayName(byId[u])).join(', ')}.` : '') + (round.note ? ` Ghi chú: ${round.note}` : '')
       const args = { p_title: title, p_description: desc, p_deadline: due.toISOString(), p_requires_evidence: false, p_assigned_as: role, p_assignees: ppl }
@@ -246,6 +287,11 @@ export default function ExamAssign() {
 
           <div className="ea-layout">
             <div className="ea-main">
+              {conflicts.length > 0 && (
+                <div className="ea-conf">⚠ <b>{conflicts.length}</b> lượt trùng giám thị giữa lịch môn chung và môn riêng:{' '}
+                  {conflicts.slice(0, 6).map(({ u, s: x, o }, i) => <span key={i}>{i ? ', ' : ''}<b>{names[u] || displayName(byId[u])}</b> ({x.session} {fmtD(x.exam_date)} – đã có {o.kind === 'chung' ? 'môn chung' : 'môn riêng'})</span>)}
+                  {conflicts.length > 6 && ` và ${conflicts.length - 6} lượt khác`}. Bấm × để bỏ rồi “Tự phân chỗ trống”.</div>
+              )}
               <div className="row-gap ea-bar">
                 <b>{sessions.length} buổi · đã phân {filled}/{need} lượt</b>
                 <div className="ea-prog"><i style={{ width: `${need ? (filled / need) * 100 : 0}%` }} /></div>
@@ -327,7 +373,7 @@ function SessionCard({ s, people, canEdit, edit, pool, lecturers, names, byId, m
           : <span className="ea-roomb">{s.room || '—'}</span>}
       </div>
       <div className="ea-what">
-        <div className="ea-subj2">{s.subject || 'Coi thi'}{oral && <span className="ea-tag-cham">coi + chấm</span>}</div>
+        <div className="ea-subj2">{s.kind === 'chung' ? <span className="ea-tag-chung">Môn chung</span> : null}{s.kind === 'chung' ? 'Phòng Khảo thí điều động' : (s.subject || 'Coi thi')}{oral && <span className="ea-tag-cham">coi + chấm</span>}</div>
         {(s.cls || s.form) && <div className="ea-meta">{[s.cls, s.form, s.duration && s.duration + "'"].filter(Boolean).join(' · ')}</div>}
         {edit && (
           <div className="ea-editrow">
@@ -400,10 +446,10 @@ function ExamDrop({ busy, onFile, hasRound }) {
     <label className={`ea-drop ${over ? 'over' : ''} ${hasRound ? 'slim' : ''}`}
       onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) onFile(f) }}>
-      <input type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) onFile(f) }} />
+      <input type="file" accept=".xlsx,.xls,.csv,.doc,.docx,.pdf" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) onFile(f) }} />
       {busy ? <><span className="spinner" /> {busy}</> : <>
-        <b>⬆ Thả file lịch thi (Excel) vào đây</b>
-        <span className="muted small">Tự lấy môn, lớp, ngày, buổi, phòng và cán bộ đã ghi trong file · bỏ môn Phòng Khảo thí tổ chức · tự chia đều chỗ còn trống</span>
+        <b>⬆ Thả file vào đây: lịch thi môn riêng (Excel) hoặc phiếu điều động môn chung (Word/PDF)</b>
+        <span className="muted small">Tự lấy môn, lớp, ngày, buổi, phòng, cán bộ · tự chia đều chỗ trống · không để một người coi 2 nơi cùng buổi</span>
       </>}
     </label>
   )

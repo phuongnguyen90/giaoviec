@@ -37,7 +37,7 @@ export default function Deploy() {
       <div className="deploy-body">
         {!kind.mode ? <TaskForm embedded /> : (
           <>
-            {kind.mode === 'exam' && <div className="deploy-alt">Không có file lịch? <Link to="/coi-thi">→ Phân lịch coi thi trực tiếp trên hệ thống</Link> (thêm buổi thi, tự chia đều người coi, gửi nhắc lịch).</div>}
+            {kind.mode === 'exam' && <div className="deploy-alt">Phân công coi thi (lịch môn riêng, phiếu điều động môn chung)? <Link to="/coi-thi">→ Dùng Phân lịch coi thi</Link> — tự chia đều và không để một người coi 2 nơi cùng buổi.</div>}
             <DropZone key={kind.k} title={kind.title} hint={kind.hint} onFiles={(fs) => setList((d) => [...d, ...fs])} />
             {list.length > 0 && <DocDrafts key={kind.k} forceMode={kind.mode} drafts={list} setDrafts={setList} onDone={() => {}} />}
           </>

@@ -10,12 +10,13 @@ import { displayName, isExamTask, normalize } from '../lib/utils'
 // Công tác thi: coi thi, chấm thi, ra đề, phản biện đề — trang riêng, xếp theo thời gian
 const KINDS = [['Coi thi', 'coi'], ['Chấm thi', 'cham'], ['Ra đề', 'de'], ['Phản biện đề', 'pb']]
 const kindOf = (t) => t.title.split(':')[0]
+const isChung = (t) => /môn chung/i.test(t.title)
 const dayStart = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime() }
 
 export default function MyExams() {
   const { me, tasks, byId, setDone } = useApp()
-  const created = tasks.some((t) => isExamTask(t) && t.created_by === me.id)
-  const [tab, setTab] = useState('mine')
+  const tab = 'mine'
+  const [scope, setScope] = useState('')
   const [kind, setKind] = useState('')
   const [q, setQ] = useState('')
   const [openId, setOpenId] = useState(null)
@@ -27,6 +28,7 @@ export default function MyExams() {
     const nq = normalize(q)
     return tasks.filter((t) => isExamTask(t) && (tab === 'mine' ? t.task_assignees.some((a) => a.user_id === me.id) : t.created_by === me.id))
       .filter((t) => !kind || kindOf(t) === kind)
+      .filter((t) => !scope || (scope === 'chung') === isChung(t))
       .filter((t) => !nq || normalize(t.title + ' ' + t.description).includes(nq))
       .map((t) => {
         const mine = t.task_assignees.find((a) => a.user_id === me.id)
@@ -37,7 +39,7 @@ export default function MyExams() {
         return { t, k, diff, done: done || passed, late: !done && !passed && diff < 0 }
       })
       .sort((a, b) => new Date(a.t.deadline) - new Date(b.t.deadline))
-  }, [tasks, me.id, tab, kind, q, today])
+  }, [tasks, me.id, tab, kind, scope, q, today])
 
   const groups = [
     { key: 'late', label: 'Quá hạn nộp', cls: 'g-overdue', items: rows.filter((x) => x.late) },
@@ -61,6 +63,7 @@ export default function MyExams() {
         <div className="ex-body">
           <div className="ex-top">
             <span className={`role-tag rt-${KINDS.find(([k]) => k === x.k)?.[1] || 'coi'}`}>{x.k}</span>
+            {x.k === 'Coi thi' && <span className={`ea-tag-${isChung(t) ? 'chung' : 'rieng'}`}>{isChung(t) ? 'Môn chung' : 'Môn riêng'}</span>}
             <span className="ex-when">{x.done ? (x.diff < 0 ? 'Đã qua' : 'Đã xong') : x.late ? 'Quá hạn' : x.diff === 0 ? 'Hôm nay' : x.diff === 1 ? 'Ngày mai' : `${x.diff} ngày nữa`}</span>
           </div>
           <div className="ex-subj">{subj}</div>
@@ -82,14 +85,13 @@ export default function MyExams() {
         <Link className="btn btn-sm" to="/coi-thi"><Icon name="exam" size={15} /> Lịch coi thi toàn khoa</Link>
       </div>
       <div className="toolbar">
-        {created && (
-          <div className="seg-sm">
-            <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>Của tôi</button>
-            <button className={tab === 'created' ? 'on' : ''} onClick={() => setTab('created')}>Tôi đã phân</button>
-          </div>
-        )}
+        <div className="seg-sm">
+          <button className={!scope ? 'on' : ''} onClick={() => setScope('')}>Tất cả</button>
+          <button className={scope === 'chung' ? 'on' : ''} onClick={() => setScope('chung')}>Môn chung</button>
+          <button className={scope === 'rieng' ? 'on' : ''} onClick={() => setScope('rieng')}>Môn riêng</button>
+        </div>
         <div className="ex-kinds">
-          <button className={!kind ? 'on' : ''} onClick={() => setKind('')}>Tất cả</button>
+          <button className={!kind ? 'on' : ''} onClick={() => setKind('')}>Mọi việc</button>
           {KINDS.map(([k, c]) => <button key={k} className={`${kind === k ? 'on' : ''} k-${c}`} onClick={() => setKind(kind === k ? '' : k)}>{k}{counts[k] ? <i>{counts[k]}</i> : null}</button>)}
         </div>
         <input className="input search" placeholder="Tìm môn, lớp, phòng…" value={q} onChange={(e) => setQ(e.target.value)} />
