@@ -283,6 +283,9 @@ export function parseDispatch(text, profiles, unit = /cntt|c[oô]ng ngh[eệ] th
   return { slots, info }
 }
 
+// Thi trắc nghiệm (máy tự chấm): khoa không phân cán bộ
+export const isMachineExam = (form) => /tr[aắ]c nghi[eệ]m/i.test(form || '')
+
 // ===== Nhập lịch thi từng môn để phân coi thi trên hệ thống =====
 // Mỗi dòng môn thi → { date, session, subject, cls, form, duration, students, room, need, people, unmatched }
 // Bỏ dòng do Phòng Khảo thí tổ chức (nếu ghi phân cho Khoa thì giao giáo vụ). Các lớp thi chung phòng/buổi được gộp một phòng thi.
@@ -333,6 +336,7 @@ export async function readExamRows(file, profiles, opts = {}) {
       if (!date) continue
       const form = cForm >= 0 ? r[cForm] : ''
       const oral = /v[aấ]n đ[aá]p|th[uự]c h[aà]nh/i.test(form)
+      const machine = isMachineExam(form)
       let cell = cCoi >= 0 ? r[cCoi] : ''
       if (!cell && oral && cCham >= 0) cell = r[cCham]
       const people = [], unmatched = []
@@ -343,7 +347,8 @@ export async function readExamRows(file, profiles, opts = {}) {
         for (const tok of cell.split(/[,;/+\n]|\s-\s|\svà\s/i).map((x) => x.trim()).filter(Boolean)) { const id = match(tok); if (id) people.push(id); else unmatched.push(tok) }
       }
       if (date < today) { info.past++; continue }
-      rowsOut.push({ date, session, subject, cls: cCls >= 0 ? r[cCls] : '', form, oral, duration: cDur >= 0 ? parseInt(r[cDur], 10) || null : null,
+      if (machine) { people.length = 0; unmatched.length = 0; info.machine = (info.machine || 0) + 1 }
+      rowsOut.push({ date, session, subject, cls: cCls >= 0 ? r[cCls] : '', form, oral, machine, duration: cDur >= 0 ? parseInt(r[cDur], 10) || null : null,
         students: cSV >= 0 ? r[cSV] : '', room: cRoom >= 0 ? r[cRoom] : '', need: cNeed >= 0 ? parseInt(r[cNeed], 10) || 0 : 0, people, unmatched })
     }
   }
@@ -358,7 +363,8 @@ export async function readExamRows(file, profiles, opts = {}) {
   const groups = {}
   for (const x of Object.values(best)) {
     const k = x.room ? [x.date, x.session, normalize(x.room)].join('|') : [x.date, x.session, normalize(x.subject), normalize(x.cls)].join('|')
-    const g = (groups[k] ||= { date: x.date, session: x.session, room: x.room, subjects: [], classes: [], forms: [], duration: x.duration, students: [], need: 0, people: [], unmatched: [], oral: false })
+    const g = (groups[k] ||= { date: x.date, session: x.session, room: x.room, subjects: [], classes: [], forms: [], duration: x.duration, students: [], need: 0, people: [], unmatched: [], oral: false, machine: true })
+    g.machine = g.machine && x.machine
     if (!g.subjects.includes(x.subject)) g.subjects.push(x.subject)
     if (x.cls && !g.classes.includes(x.cls)) g.classes.push(x.cls)
     if (x.form && !g.forms.includes(x.form)) g.forms.push(x.form)
@@ -370,7 +376,7 @@ export async function readExamRows(file, profiles, opts = {}) {
     x.unmatched.forEach((p) => { if (!g.unmatched.includes(p)) g.unmatched.push(p) })
   }
   const sessions = Object.values(groups).map((g) => ({ exam_date: g.date, session: g.session, room: g.room, subject: g.subjects.join('; '), cls: g.classes.join(', '),
-    form: g.forms.join(', '), duration: g.duration, students: g.students.join(' + '), need: Math.max(g.need, g.people.length, 2), people: g.people, unmatched: g.unmatched, oral: g.oral }))
+    form: g.forms.join(', '), duration: g.duration, students: g.students.join(' + '), need: g.machine ? 0 : Math.max(g.need, g.people.length, 2), people: g.people, unmatched: g.unmatched, oral: g.oral, machine: g.machine }))
     .sort((a, b) => a.exam_date.localeCompare(b.exam_date) || ['sáng', 'chiều', 'tối'].indexOf(a.session) - ['sáng', 'chiều', 'tối'].indexOf(b.session))
   return { sessions, info }
 }

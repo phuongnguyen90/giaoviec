@@ -50,7 +50,7 @@ export function autoAssign(sessions, assigned, pool, busy) {
   const rnd = Object.fromEntries(pool.map((id) => [id, Math.random()]))
   for (const s of sorted) {
     const sameSlot = new Set(sessions.filter((x) => x.exam_date === s.exam_date && x.session === s.session).flatMap((x) => res[x.id]))
-    while (res[s.id].length < s.need) {
+    while (s.need > 0 && res[s.id].length < s.need) {
       const cand = pool.filter((u) => !sameSlot.has(u) && !busy(u, s.exam_date, s.session).length)
         .sort((a, b) => count[a] - count[b] || (day[`${a}|${s.exam_date}`] || 0) - (day[`${b}|${s.exam_date}`] || 0) || rnd[a] - rnd[b])
       const u = cand[0]

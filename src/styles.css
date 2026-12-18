@@ -1168,3 +1168,43 @@ details.ea-info > summary::-webkit-details-marker { display: none; }
 .ea-tag-chung { background: #eaf1fd; color: #2f5aa8; border: 1px solid #b7cdf3; }
 .ea-tag-rieng { background: #f2edfd; color: #6a45c9; border: 1px solid #ddd0fb; }
 .ea-conf { margin: 0 0 8px; padding: 8px 12px; border-radius: 10px; background: #fde4e1; color: #8f2318; font-size: 13px; border: 1px solid #f3b4ac; }
+
+/* Lịch coi thi dạng bảng giống file Excel */
+.xl-wrap { overflow-x: auto; background: #fff; border: 1px solid #c9d3cf; border-radius: 6px; }
+table.xl { border-collapse: collapse; width: 100%; font-size: 13px; font-family: Calibri, 'Segoe UI', Arial, sans-serif; }
+table.xl th, table.xl td { border: 1px solid #d6dedb; padding: 4px 7px; vertical-align: middle; }
+table.xl thead th { background: #e3efe9; color: #1d3b33; font-weight: 700; text-align: center; position: sticky; top: 0; z-index: 1; font-size: 12.5px; }
+table.xl tbody tr:nth-child(even) td { background: #fafcfb; }
+table.xl tbody tr:hover td { background: #eef8f3; }
+table.xl tr.mine td { background: #f3eeff !important; }
+table.xl tr.lack td:nth-last-child(2) { background: #fff6e6 !important; }
+table.xl tr.past td { color: #9aa7a3; }
+table.xl td.c { text-align: center; white-space: nowrap; }
+.xl-subj { font-weight: 600; min-width: 160px; }
+.xl-date { min-width: 86px; }
+.xl-date input { width: 128px; }
+.xl-wd { font-size: 11px; color: var(--muted); }
+.xl-room { width: 64px; }
+.xl-num { width: 52px; }
+.xl-people { display: inline-flex; flex-wrap: wrap; gap: 2px 6px; align-items: center; }
+.xl-p { white-space: nowrap; }
+.xl-p.me { font-weight: 700; color: #6a45c9; }
+.xl-p.warn { color: #b3291c; font-weight: 600; }
+.xl-p button { border: none; background: none; color: #b3291c; cursor: pointer; padding: 0 2px; opacity: 0; font-size: 13px; }
+.xl-p:hover button { opacity: .8; }
+@media (hover: none) { .xl-p button { opacity: .6; } }
+.xl-cnt { margin-left: 6px; font-size: 11px; font-weight: 700; padding: 0 6px; border-radius: 99px; }
+.xl-cnt.lack { background: #fff1d6; color: #8a5a00; } .xl-cnt.over { background: #fde4e1; color: #b3291c; }
+/* bảng rộng như Excel: thao tác & thống kê xuống dưới, bảng chiếm hết bề ngang */
+.ea-layout { grid-template-columns: 1fr !important; }
+.ea-side { position: static !important; display: grid !important; grid-template-columns: minmax(260px, 340px) 1fr; gap: 10px; align-items: start; order: 2; }
+.ea-stats { max-height: none !important; columns: 2 240px; column-gap: 18px; }
+.ea-stats .ea-sh { column-span: all; }
+.ea-srow { break-inside: avoid; }
+@media (max-width: 860px) { .ea-side { grid-template-columns: 1fr; } }
+
+.xl-machine { font-size: 12px; color: #7d8a86; font-style: italic; }
+table.xl tr.machine td { color: #8a9893; }
+.ea-main { min-width: 0; }
+.ea-layout { min-width: 0; }
+.xl-people .ea-plus { width: auto; min-width: 24px; padding: 0 6px; white-space: nowrap; }

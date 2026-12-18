@@ -131,7 +131,7 @@ export default function ExamAssign() {
     if (add.length) await supabase.from('exam_proctors').insert(add)
     await loadRounds(); setSp({ dot: target.id }); await loadRound(target.id); setBusyMsg('')
     const miss = rows.reduce((n, x) => n + x.unmatched.length, 0)
-    notify(`Đã nhập ${rows.length} phòng thi: ${pre.length} lượt lấy từ file, tự phân thêm ${add.length} lượt.`
+    notify(`Đã nhập ${rows.length} dòng lịch thi: ${pre.length} lượt lấy từ file, tự phân thêm ${add.length} lượt.` + (info.machine ? ` ${info.machine} môn trắc nghiệm (máy chấm) — không phân.` : '')
       + (info.khaothi ? ` Bỏ ${info.khaothi} môn Phòng Khảo thí tổ chức.` : '') + (info.past ? ` Bỏ ${info.past} môn đã thi.` : '') + (miss ? ` ${miss} tên chưa nhận ra — xem ô có dấu ⚠.` : ''))
   }
 
@@ -187,7 +187,7 @@ export default function ExamAssign() {
     notify(left ? `Đã phân. Còn ${left} lượt chưa đủ người (do trùng buổi / người bận).` : 'Đã phân đủ tất cả các buổi.')
   }
   const publish = async () => {
-    const ready = sorted.filter((s) => (proc[s.id] || []).length)
+    const ready = sorted.filter((s) => s.need > 0 && (proc[s.id] || []).length)
     if (!ready.length) return notify('Chưa có buổi nào có người coi thi.', 'err')
     if (!confirm(`Gửi lịch coi thi ${ready.length} buổi tới các cán bộ? Mỗi người nhận việc "Coi thi" và được nhắc theo ngày, theo tuần.`)) return
     const roles = userRoles(me)
@@ -202,8 +202,8 @@ export default function ExamAssign() {
       const due = new Date(start.getTime() + (s.duration ? (s.duration + 30) * 60000 : (s.session === 'tối' ? 3 : 4) * 3600000))
       const where = s.room || round.place
       const ppl = proc[s.id]
-      const title = s.kind === 'chung' ? `Coi thi: Môn chung – ${where || 'Phòng Khảo thí điều động'} – buổi ${s.session} ${fmtD(s.exam_date)} ${t}` : `Coi thi: ${s.subject || 'Buổi ' + s.session}${s.cls ? ' – ' + s.cls : ''}${where ? ' – ' + (s.room ? 'P.' : '') + where : ''} – buổi ${s.session} ${fmtD(s.exam_date)} ${t}${oral ? ' (coi + chấm)' : ''}`
-      const desc = `${round.title}. ${s.subject ? `Học phần ${s.subject}${s.cls ? ', lớp ' + s.cls : ''}${s.form ? ', hình thức ' + s.form.toLowerCase() : ''}${s.duration ? ' (' + s.duration + ' phút)' : ''}. ` : ''}${oral ? 'Coi thi kiêm chấm thi. ' : ''}Coi thi buổi ${s.session} ${weekday(s.exam_date)} ${fmtD(s.exam_date)}, có mặt lúc ${t}${where ? ' tại ' + where : ''}.`
+      const title = s.kind === 'chung' ? `Coi thi: Môn chung – ${where || 'Phòng Khảo thí điều động'} – buổi ${s.session} ${fmtD(s.exam_date)} ${t}` : `${oral ? 'Chấm thi' : 'Coi thi'}: ${s.subject || 'Buổi ' + s.session}${s.cls ? ' – ' + s.cls : ''}${where ? ' – ' + (s.room ? 'P.' : '') + where : ''} – buổi ${s.session} ${fmtD(s.exam_date)} ${t}`
+      const desc = `${round.title}. ${s.subject ? `Học phần ${s.subject}${s.cls ? ', lớp ' + s.cls : ''}${s.form ? ', hình thức ' + s.form.toLowerCase() : ''}${s.duration ? ' (' + s.duration + ' phút)' : ''}. ` : ''}${oral ? 'Cán bộ chấm thi đồng thời coi thi (tính 1 lượt). ' : ''}${oral ? 'Chấm thi' : 'Coi thi'} buổi ${s.session} ${weekday(s.exam_date)} ${fmtD(s.exam_date)}, có mặt lúc ${t}${where ? ' tại ' + where : ''}.`
         + (ppl.length > 1 ? ` Cùng coi: ${ppl.map((u) => displayName(byId[u])).join(', ')}.` : '') + (round.note ? ` Ghi chú: ${round.note}` : '')
       const args = { p_title: title, p_description: desc, p_deadline: due.toISOString(), p_requires_evidence: false, p_assigned_as: role, p_assignees: ppl }
       if (s.task_id) {
@@ -255,6 +255,9 @@ export default function ExamAssign() {
   ])
 
   const mine = (s) => (proc[s.id] || []).includes(me.id)
+  const cellProps = (s) => ({ people: proc[s.id] || [], canEdit, pool, lecturers, names, byId, me, stats,
+    clash: (u) => sessions.some((x) => x.id !== s.id && x.exam_date === s.exam_date && x.session === s.session && (proc[x.id] || []).includes(u)),
+    busy: (u) => busy(u, s.exam_date, s.session), onPeople: (ids) => setPeople(s.id, ids) })
   const shown = onlyMine ? byDate.map(([d, l]) => [d, l.filter(mine)]).filter(([, l]) => l.length) : byDate
 
   return (
@@ -311,22 +314,60 @@ export default function ExamAssign() {
               </div>
               {busyMsg && <div className="muted small"><span className="spinner" /> {busyMsg}</div>}
               {shown.length === 0 && <Empty>{onlyMine ? 'Bạn chưa có buổi coi thi nào trong đợt này.' : 'Chưa có buổi thi — thêm buổi ở khung phía trên.'}</Empty>}
-              {shown.map(([d, list]) => (
-                <div key={d} className={`ea-day ${d < todayISO() ? 'ea-past' : ''}`}>
-                  {SESSIONS.filter((x) => list.some((s) => s.session === x)).map((ses) => (
-                    <div key={ses} className="ea-slot">
-                      <div className="ea-sloth"><b>{weekday(d)}</b> {fmtD(d)} · <span className={`ea-ses-${ses === 'sáng' ? 's' : ses === 'chiều' ? 'c' : 't'}`}>{ses[0].toUpperCase() + ses.slice(1)}</span>
-                        <span className="muted"> {String(round[{ 'sáng': 't_sang', 'chiều': 't_chieu', 'tối': 't_toi' }[ses]]).slice(0, 5)}</span></div>
-                      {list.filter((s) => s.session === ses).map((s) => (
-                        <SessionCard key={s.id} s={s} people={proc[s.id] || []} canEdit={canEdit} edit={canEdit && editMode} pool={pool} lecturers={lecturers} names={names} byId={byId} me={me}
-                          clash={(u) => sessions.some((x) => x.id !== s.id && x.exam_date === s.exam_date && x.session === s.session && (proc[x.id] || []).includes(u))}
-                          busy={(u) => busy(u, s.exam_date, s.session)} stats={stats}
-                          onUpd={(f) => updSession(s.id, f)} onDel={() => delSession(s.id)} onPeople={(ids) => setPeople(s.id, ids)} />
-                      ))}
-                    </div>
-                  ))}
+              {shown.length > 0 && (
+                <div className="xl-wrap">
+                  {round.kind === 'chung' ? (
+                    <table className="xl">
+                      <thead><tr><th style={{ width: 110 }}>Ngày</th><th style={{ width: 70 }}>Buổi</th><th style={{ width: 90 }}>Số lượt CBCT</th><th>Họ, tên cán bộ coi thi</th></tr></thead>
+                      <tbody>
+                        {shown.flatMap(([d, list]) => list.map((s, i) => (
+                          <tr key={s.id} className={`${d < todayISO() ? 'past' : ''} ${(proc[s.id] || []).includes(me.id) ? 'mine' : ''}`}>
+                            {i === 0 && <td rowSpan={list.length} className="c">{fmtD(d)}<div className="xl-wd">{weekday(d)}</div></td>}
+                            <td className="c">{s.session[0].toUpperCase() + s.session.slice(1)}</td>
+                            <td className="c">{canEdit && editMode ? <input className="input input-xs xl-num" type="number" min="1" value={s.need} onChange={(e) => updSession(s.id, { need: Math.max(1, +e.target.value || 1) })} /> : s.need}
+                              <Cnt n={(proc[s.id] || []).length} need={s.need} /></td>
+                            <td><People s={s} {...cellProps(s)} /></td>
+                          </tr>
+                        )))}
+                      </tbody>
+                    </table>
+                  ) : (
+                    <table className="xl">
+                      <thead>
+                        <tr><th rowSpan={2} style={{ width: 36 }}>TT</th><th rowSpan={2}>Môn thi</th><th colSpan={2}>Ngày thi</th><th rowSpan={2}>Lớp</th><th rowSpan={2}>Hình thức thi</th><th rowSpan={2} style={{ width: 62 }}>Thời gian</th><th rowSpan={2} style={{ width: 62 }}>Số SV</th><th rowSpan={2} style={{ minWidth: 200 }}>Coi thi / Chấm thi</th><th rowSpan={2} style={{ width: 72 }}>Phòng thi</th></tr>
+                        <tr><th style={{ width: 86 }}>Sáng</th><th style={{ width: 86 }}>Chiều</th></tr>
+                      </thead>
+                      <tbody>
+                        {shown.flatMap(([, list]) => list).map((s, i) => {
+                          const edit = canEdit && editMode
+                          return (
+                            <tr key={s.id} className={`${s.exam_date < todayISO() ? 'past' : ''} ${(proc[s.id] || []).includes(me.id) ? 'mine' : ''} ${(proc[s.id] || []).length < s.need ? 'lack' : ''} ${s.need === 0 ? 'machine' : ''}`}>
+                              <td className="c">{i + 1}</td>
+                              <td className="xl-subj">{s.subject}{edit && <button className="link small text-red" style={{ marginLeft: 6 }} onClick={() => confirm('Xoá dòng này?') && delSession(s.id)}>xoá</button>}</td>
+                              {['sáng', 'chiều'].map((x) => (
+                                <td key={x} className="c xl-date">
+                                  {edit ? (s.session === x
+                                    ? <input className="input input-xs" type="date" value={s.exam_date} onChange={(e) => e.target.value && updSession(s.id, { exam_date: e.target.value })} />
+                                    : <button className="link small" onClick={() => updSession(s.id, { session: x })} title={`Chuyển sang buổi ${x}`}>↔</button>)
+                                    : s.session === x ? fmtD(s.exam_date) : ''}
+                                </td>
+                              ))}
+                              <td>{s.cls}</td>
+                              <td>{s.form}</td>
+                              <td className="c">{s.duration || ''}</td>
+                              <td className="c">{s.students}</td>
+                              <td>{s.need === 0
+                                ? <span className="xl-machine">Trắc nghiệm, máy chấm — không phân{edit && <button className="link small" style={{ marginLeft: 6 }} onClick={() => updSession(s.id, { need: 2 })}>cần phân</button>}</span>
+                                : <People s={s} {...cellProps(s)} />}</td>
+                              <td className="c">{edit ? <input className="input input-xs xl-room" defaultValue={s.room} key={s.id + s.room} onBlur={(e) => e.target.value !== s.room && updSession(s.id, { room: e.target.value.trim() })} /> : s.room}</td>
+                            </tr>
+                          )
+                        })}
+                      </tbody>
+                    </table>
+                  )}
                 </div>
-              ))}
+              )}
             </div>
 
             <aside className="ea-side">
@@ -458,5 +499,41 @@ function ExamDrop({ busy, onFile, hasRound }) {
         <span className="muted small">Tự lấy môn, lớp, ngày, buổi, phòng, cán bộ · tự chia đều chỗ trống · không để một người coi 2 nơi cùng buổi</span>
       </>}
     </label>
+  )
+}
+
+function Cnt({ n, need }) {
+  if (n === need) return null
+  return <span className={`xl-cnt ${n < need ? 'lack' : 'over'}`}>{n}/{need}</span>
+}
+
+// Ô "Coi thi / Chấm thi": tên gọi như trong file Excel, bấm × để bỏ, ＋ để thêm
+function People({ s, people, canEdit, pool, lecturers, names, byId, me, stats, clash, busy, onPeople }) {
+  const [adding, setAdding] = useState(false)
+  const lack = s.need - people.length
+  const oral = /v[aấ]n đ[aá]p|th[uự]c h[aà]nh/i.test(s.form || '')
+  const opts = lecturers.filter((p) => !people.includes(p.id))
+    .map((p) => ({ p, b: busy(p.id), c: clash(p.id), inPool: pool.includes(p.id) }))
+    .sort((a, b) => Number(!!(a.b.length || a.c)) - Number(!!(b.b.length || b.c)) || Number(!a.inPool) - Number(!b.inPool) || (stats[a.p.id]?.total || 0) - (stats[b.p.id]?.total || 0))
+  return (
+    <span className="xl-people">
+      {people.map((u, i) => {
+        const b = busy(u), c = clash(u)
+        return (
+          <span key={u} className={`xl-p ${u === me.id ? 'me' : ''} ${b.length || c ? 'warn' : ''}`} title={`${displayName(byId[u])}${b.length ? ' — ' + b.join(', ') : ''}${c ? ' — trùng buổi' : ''}`}>
+            {names[u] || displayName(byId[u])}{(b.length > 0 || c) && ' ⚠'}{i < people.length - 1 ? ',' : ''}
+            {canEdit && <button type="button" onClick={() => onPeople(people.filter((x) => x !== u))} aria-label="Bỏ">×</button>}
+          </span>
+        )
+      })}
+      {s.unmatched?.length > 0 && <span className="ea-unm" title="Tên trong file chưa khớp ai trong khoa">⚠ {s.unmatched.join(', ')}</span>}
+      {canEdit && (adding
+        ? <select className="input input-xs ea-add" autoFocus value="" onBlur={() => setAdding(false)} onChange={(e) => { if (e.target.value) onPeople([...people, e.target.value]); setAdding(false) }}>
+            <option value="">Chọn cán bộ…</option>
+            {opts.map(({ p, b, c, inPool }) => <option key={p.id} value={p.id}>{displayName(p)} · {stats[p.id]?.total || 0} buổi{c ? ' · trùng buổi' : b.length ? ' · bận' : !inPool ? ' · ngoài DS' : ''}</option>)}
+          </select>
+        : lack > 0 && <button type="button" className="ea-plus" onClick={() => setAdding(true)} title={`Thiếu ${lack} người`}>＋{lack > 1 ? lack : ''}</button>)}
+      {oral && <span className="ea-tag-cham">chấm thi</span>}
+    </span>
   )
 }
