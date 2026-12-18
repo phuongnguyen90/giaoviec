@@ -97,8 +97,7 @@ export default function ReviewResults() {
                       {a.note && <button className="link small rv-notebtn" title={a.note} onClick={() => setModal({ t, a, initial: 'redo' })}>“{a.note}”</button>}
                     </div>
                     <div className="rv-act">
-                      <button className="btn btn-xs" onClick={() => setModal({ t, a, initial: 'redo' })}>✎ Xem & góp ý</button>
-                      <button className="btn btn-xs btn-warn-ghost" onClick={() => setModal({ t, a, initial: 'redo' })}>↻ Cần làm lại</button>
+                      <button className="btn btn-xs btn-warn-ghost" onClick={() => setModal({ t, a, initial: 'redo' })}>✎ Xem & duyệt</button>
                       <button className="btn btn-xs btn-primary" disabled={busy === k} onClick={() => act(t, a, true)}>✓ Đạt</button>
                     </div>
                   </div>

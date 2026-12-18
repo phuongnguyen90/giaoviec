@@ -11,6 +11,7 @@
   "dependencies": {
     "@supabase/supabase-js": "^2.45.0",
     "docx": "^9.17.0",
+    "docx-preview": "^0.4.1",
     "jszip": "^3.10.2",
     "nodemailer": "^10.6.7",
     "pdfjs-dist": "^4.10.38",

@@ -173,7 +173,7 @@ export default function TaskDetail({ task, onClose }) {
                     <td className="act-col">
                       {task.requires_approval && a.done_at && a.review_status !== 'approved' && <>
                         <button className="btn btn-xs btn-primary" onClick={() => review([a.user_id], true)}>✓ Đạt</button>
-                        <button className="btn btn-xs btn-warn-ghost" onClick={() => setRvFor(a)}>↻ Cần làm lại</button>
+                        <button className="btn btn-xs btn-warn-ghost" onClick={() => setRvFor(a)}>✎ Xem & duyệt</button>
                       </>}
                       {task.requires_approval && a.review_status === 'approved' && <button className="btn btn-xs btn-ghost" title="Đề nghị làm lại kết quả đã duyệt" onClick={() => setRvFor(a)}>↩</button>}
                       {!a.done_at && <button className="btn btn-xs" onClick={() => openExtend([a.user_id])}>Gia hạn</button>}
