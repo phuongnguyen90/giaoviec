@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import { Modal } from '../components/ui'
 import { displayName, fmtDateTime, fmtDay, fmtSize } from '../lib/utils'
 import {
-  ACCEPT_FILES, CRITERIA, FILE_KIND, PAPER_STATUS, PAPER_STEPS, RECOMMEND, REVIEW_STATUS, avgScore, confMail, isConfStaff, openConfFile, uploadConfFile,
+  ACCEPT_FILES, CRITERIA, FILE_KIND, PAPER_STATUS, PAPER_STEPS, RECOMMEND, REVIEW_STATUS, avgScore, confMail, isConfStaff, openConfFile, uploadConfFile, reviewSlots,
 } from '../lib/conf'
 import { AssignModal } from './ConfDetail'
 
@@ -50,7 +50,7 @@ export default function PaperDetail() {
   const st = PAPER_STATUS[p.status]
   const files = [...(p.paper_files || [])].sort((a, b) => new Date(b.created_at) - new Date(a.created_at))
   const step = st?.step || 0
-  const open = !['accepted', 'rejected', 'camera_ready', 'withdrawn'].includes(p.status)
+  const sl = reviewSlots(c, p, reviews)
 
   const addFile = async (kind, file) => {
     if (!file) return
@@ -81,7 +81,7 @@ export default function PaperDetail() {
         <button className="btn btn-ghost btn-sm" onClick={() => nav(`/hoi-thao/${c.id}`)}>← {c.short_name || 'Hội thảo'}</button>
         <span className={`badge ${st?.cls}`}>{st?.label}</span>
         <span className="spacer" />
-        {staff && open && <button className="btn btn-sm btn-primary" onClick={() => setAssign(true)}>+ Phản biện</button>}
+        {staff && sl.free > 0 && <button className={`btn btn-sm ${sl.tie ? 'btn-gold' : 'btn-primary'}`} onClick={() => setAssign(true)}>{sl.tie ? `⚖ ${sl.agree}–${sl.disagree}: mời PB quyết định` : '+ Phản biện'}</button>}
         {staff && p.status !== 'withdrawn' && <button className="btn btn-sm btn-gold" onClick={() => setDecide('accepted')}>Ra quyết định</button>}
         {isAuthor && !['withdrawn', 'rejected'].includes(p.status) && <button className="btn btn-sm btn-danger-ghost" onClick={withdraw}>Rút bài</button>}
       </div>

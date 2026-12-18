@@ -108,3 +108,18 @@ export function deadlineState(v) {
 export const confLink = (c) => `${location.origin}/ht/${c.slug || c.id}`
 export const slugify = (t) => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/đ/g, 'd')
   .replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 40)
+
+// Số phản biện còn được mời (khớp hàm review_slots trên máy chủ):
+// đủ số quy định thì khoá; chỉ khi tất cả đã nộp và kết quả chia đều mới được mời thêm 1 người để quyết định
+export function reviewSlots(c, paper, reviews) {
+  const round = ['revised', 'revision'].includes(paper.status) ? 2 : 1
+  const r = reviews.filter((x) => x.paper_id === paper.id && (x.round || 1) === round && x.status !== 'declined')
+  const required = c?.reviewers_per_paper || 2
+  const done = r.filter((x) => x.status === 'submitted')
+  const agree = done.filter((x) => ['accept', 'minor'].includes(x.recommendation)).length
+  const disagree = done.filter((x) => ['major', 'reject'].includes(x.recommendation)).length
+  const tie = r.length >= required && done.length === r.length && r.length > 0 && agree === disagree && r.length <= required
+  const free = Math.max(0, required - r.length) || (tie ? 1 : 0)
+  const closed = ['accepted', 'rejected', 'camera_ready', 'withdrawn'].includes(paper.status)
+  return { round, required, active: r.length, agree, disagree, tie, free: closed ? 0 : free }
+}

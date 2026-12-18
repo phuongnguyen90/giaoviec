@@ -7,7 +7,7 @@ import { displayName, fmtDateTime, fmtDay, normalize, toLocalInput } from '../li
 import { exportXlsx, stamp } from '../lib/excel'
 import {
   ACCEPT_FILES, CONF_LEVELS, CONF_STATUS, PAPER_STATUS, RECOMMEND, REVIEW_STATUS, avgScore, confMail, deadlineState,
-  isConfStaff, openConfFile, uploadConfFile, confLink,
+  isConfStaff, openConfFile, uploadConfFile, confLink, reviewSlots,
 } from '../lib/conf'
 
 export default function ConfDetail() {
@@ -217,6 +217,7 @@ function PapersTab({ c, papers, reviews, people, reload }) {
           <tbody>{list.map((p) => {
             const rs = (byPaper[p.id] || []).filter((r) => r.status !== 'declined')
             const a = people[p.author_id]
+            const sl = reviewSlots(c, p, byPaper[p.id] || [])
             return (
               <tr key={p.id}>
                 <td data-l="Mã" className="strong nowrap">{p.code}</td>
@@ -229,12 +230,13 @@ function PapersTab({ c, papers, reviews, people, reload }) {
                     <span key={r.id} className={`chip ${r.status === 'submitted' ? 'chip-done-ok' : r.status === 'assigned' ? 'chip-wait' : ''}`} title={REVIEW_STATUS[r.status]?.label}>
                       {people[r.reviewer_id]?.full_name?.split(' ').slice(-2).join(' ') || '…'}{r.round > 1 && ' (V2)'}{r.status === 'submitted' && ` ✓ ${RECOMMEND[r.recommendation]?.split(',')[0] || ''}`}
                     </span>))}
-                    {rs.length < c.reviewers_per_paper && !['accepted', 'rejected', 'camera_ready', 'withdrawn'].includes(p.status) && <span className="chip chip-overdue">thiếu {c.reviewers_per_paper - rs.length}</span>}
+                    {sl.free > 0 && !sl.tie && <span className="chip chip-overdue">thiếu {sl.free}</span>}
+                    {sl.tie && <span className="chip chip-wait" title="Kết quả các phản biện chia đều — mời thêm 1 phản biện để quyết định">⚖ {sl.agree}–{sl.disagree}: cần PB quyết định</span>}
                   </div>
                 </td>
                 <td data-l="Trạng thái"><span className={`badge ${PAPER_STATUS[p.status]?.cls}`}>{PAPER_STATUS[p.status]?.label}</span></td>
                 <td className="nowrap">
-                  {!['accepted', 'rejected', 'camera_ready', 'withdrawn'].includes(p.status) && <button className="btn btn-xs btn-primary" onClick={() => setAssign(p)}>+ Phản biện</button>}
+                  {sl.free > 0 && <button className={`btn btn-xs ${sl.tie ? 'btn-gold' : 'btn-primary'}`} onClick={() => setAssign(p)}>{sl.tie ? '+ PB quyết định' : '+ Phản biện'}</button>}
                   <button className="btn btn-xs" onClick={() => nav(`/hoi-thao/bai/${p.id}`)}>Mở</button>
                 </td>
               </tr>
@@ -256,10 +258,12 @@ export function AssignModal({ c, paper, reviews, people, allReviews, onClose, on
   const [busy, setBusy] = useState(false)
   const taken = new Set(reviews.filter((r) => r.status !== 'declined').map((r) => r.reviewer_id))
   const load = useMemo(() => { const m = {}; allReviews.forEach((r) => { if (r.status !== 'declined' && r.status !== 'submitted') m[r.reviewer_id] = (m[r.reviewer_id] || 0) + 1 }); return m }, [allReviews])
+  const sl = reviewSlots(c, paper, reviews)
   const cands = Object.values(people).filter((p) => p.id !== paper.author_id && !taken.has(p.id)
     && (!q || normalize(`${p.full_name} ${p.email} ${p.affiliation}`).includes(normalize(q))))
   const go = async () => {
     if (!sel.length) return notify('Chưa chọn người phản biện', 'err')
+    if (sel.length > sl.free) return notify(`Chỉ được mời thêm ${sl.free} phản biện`, 'err')
     setBusy(true)
     for (const uid of sel) {
       const { data, error } = await supabase.rpc('review_assign', { p_paper: paper.id, p_reviewer: uid, p_due: due ? new Date(due).toISOString() : null })
@@ -272,6 +276,9 @@ export function AssignModal({ c, paper, reviews, people, allReviews, onClose, on
   return (
     <Modal title={`Chọn phản biện — ${paper.code}`} onClose={onClose} wide>
       <p className="strong" style={{ marginTop: 0 }}>{paper.title}</p>
+      {sl.tie
+        ? <div className="alert alert-warn" style={{ marginBottom: 8 }}>⚖ Kết quả {sl.agree} đồng ý – {sl.disagree} không đồng ý: mời thêm <b>1 phản biện</b> để quyết định.</div>
+        : <div className="muted small" style={{ marginBottom: 6 }}>Vòng {sl.round}: đã có {sl.active}/{sl.required} phản biện — còn mời được <b>{sl.free}</b> người.</div>}
       {paper.keywords && <p className="muted small">Từ khoá: {paper.keywords}</p>}
       <div className="toolbar">
         <input className="input input-sm" placeholder="Tìm theo tên, email, đơn vị…" value={q} onChange={(e) => setQ(e.target.value)} />
@@ -280,7 +287,8 @@ export function AssignModal({ c, paper, reviews, people, allReviews, onClose, on
       <div className="pick-list">
         {cands.map((p) => (
           <label key={p.id} className={`pick ${sel.includes(p.id) ? 'on' : ''}`}>
-            <input type="checkbox" checked={sel.includes(p.id)} onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} />
+            <input type="checkbox" checked={sel.includes(p.id)} disabled={!sel.includes(p.id) && sel.length >= sl.free}
+              onChange={(e) => setSel(e.target.checked ? [...sel, p.id] : sel.filter((x) => x !== p.id))} />
             <span><b>{p.title ? p.title + ' ' : ''}{p.full_name || p.email}</b>
               <span className="muted small"> · {p.is_external ? (p.affiliation || 'Ngoài khoa') : `Khoa CNTT${p.department ? ' – BM ' + p.department : ''}`}</span></span>
             {load[p.id] ? <span className="tag tag-sm">{load[p.id]} bài đang phản biện</span> : null}
@@ -288,7 +296,7 @@ export function AssignModal({ c, paper, reviews, people, allReviews, onClose, on
         ))}
         {cands.length === 0 && <p className="muted small">Không có người phù hợp. Phản biện ngoài khoa cần tự đăng ký tài khoản "Tác giả / phản biện ngoài khoa" trước.</p>}
       </div>
-      <div className="form-actions"><span className="muted small">Đã chọn {sel.length} · Cần {c.reviewers_per_paper} phản biện/bài</span><span className="spacer" />
+      <div className="form-actions"><span className="muted small">Đã chọn {sel.length}/{sl.free}</span><span className="spacer" />
         <button className="btn btn-ghost" onClick={onClose}>Huỷ</button>
         <button className="btn btn-primary" disabled={busy} onClick={go}>{busy ? 'Đang gửi…' : 'Gửi lời mời phản biện'}</button></div>
     </Modal>
