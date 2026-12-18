@@ -23,6 +23,7 @@ export default function MyTasks() {
       : tasks.filter((t) => t.created_by === me.id)
     const nq = normalize(q)
     return list
+      .filter((t) => !REMIND_RE.test(t.title))
       .filter((t) => !role || t.assigned_as === role)
       .filter((t) => !nq || normalize(t.title + ' ' + t.description).includes(nq))
       .map((t) => {
@@ -30,6 +31,11 @@ export default function MyTasks() {
         return { t, st: tab === 'mine' ? personStatus(t, mine) : taskStatus(t) }
       })
   }, [tasks, me.id, tab, q, role])
+  const exams = useMemo(() => {
+    const nq = normalize(q)
+    return tasks.filter((t) => REMIND_RE.test(t.title) && (tab === 'mine' ? t.task_assignees.some((a) => a.user_id === me.id) : t.created_by === me.id))
+      .filter((t) => !nq || normalize(t.title).includes(nq))
+  }, [tasks, me.id, tab, q])
 
   const by = (k) => base.filter((x) => x.st === k)
   const done = base.filter((x) => x.st === 'done' || x.st === 'late_done')
@@ -61,8 +67,6 @@ export default function MyTasks() {
         </button>
       </div>
 
-      <ExamReminder tasks={tasks} me={me} onOpen={setOpenId} />
-
       {(overdue > 0 || soon > 0 || extToReview > 0 || toApprove > 0 || (tab === 'mine' && returnedMine.length > 0)) && (
         <div className="alerts">
           {tab === 'mine' && returnedMine.map(({ t }) => {
@@ -90,9 +94,14 @@ export default function MyTasks() {
         </select>
       </div>
 
-      {base.length === 0
-        ? <Empty>{tab === 'mine' ? 'Chưa có việc nào được giao cho bạn.' : 'Bạn chưa giao việc nào.'}</Empty>
-        : <TaskGroups key={tab} groups={groups} mode={tab === 'mine' ? 'mine' : 'board'} onOpen={setOpenId} />}
+      <div className={`mt-split ${exams.length ? 'has-exam' : ''}`}>
+        <div className="mt-main">
+          {base.length === 0
+            ? <Empty>{tab === 'mine' ? 'Chưa có việc nào được giao cho bạn.' : 'Bạn chưa giao việc nào.'}</Empty>
+            : <TaskGroups key={tab} groups={groups} mode={tab === 'mine' ? 'mine' : 'board'} onOpen={setOpenId} />}
+        </div>
+        {exams.length > 0 && <ExamPanel items={exams} me={me} mine={tab === 'mine'} onOpen={setOpenId} />}
+      </div>
 
       {openTask && <TaskDetail task={openTask} onClose={() => setOpenId(null)} />}
     </div>
@@ -101,24 +110,35 @@ export default function MyTasks() {
 
 // Nhắc lịch coi thi / hạn nộp đề của tôi: hôm nay, ngày mai, 7 ngày tới
 export const REMIND_RE = /^(Coi thi|Ra đề|Phản biện đề):/
-function ExamReminder({ tasks, me, onOpen }) {
+// Cột riêng: lịch coi thi, ra đề, phản biện đề — không lẫn vào việc chung
+function ExamPanel({ items, me, mine, onOpen }) {
+  const [showDone, setShowDone] = useState(false)
   const day = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime() }
   const today = day(new Date())
-  const items = tasks.filter((t) => REMIND_RE.test(t.title) && t.task_assignees.some((a) => a.user_id === me.id && !a.done_at))
-    .map((t) => ({ t, diff: Math.round((day(t.deadline) - today) / 86400000) }))
-    .filter((x) => x.diff >= 0 && x.diff <= 7)
-    .sort((a, b) => new Date(a.t.deadline) - new Date(b.t.deadline))
-  if (!items.length) return null
-  const when = (d) => (d === 0 ? 'Hôm nay' : d === 1 ? 'Ngày mai' : `${d} ngày nữa`)
+  const doneOf = (t) => (mine ? !!t.task_assignees.find((a) => a.user_id === me.id)?.done_at : t.task_assignees.every((a) => a.done_at))
+  const kind = (title) => title.split(':')[0]
+  const rows = items.map((t) => ({ t, diff: Math.round((day(t.deadline) - today) / 86400000), done: doneOf(t) }))
+  const todo = rows.filter((x) => !x.done && x.diff >= 0).sort((a, b) => new Date(a.t.deadline) - new Date(b.t.deadline))
+  // buổi coi thi đã qua coi như xong; ra đề quá hạn thì báo
+  const passed = (x) => x.diff < 0 && kind(x.t.title) === 'Coi thi'
+  const late = rows.filter((x) => !x.done && x.diff < 0 && !passed(x))
+  const done = rows.filter((x) => x.done || passed(x))
+  const when = (d) => (d === 0 ? 'Hôm nay' : d === 1 ? 'Ngày mai' : d <= 7 ? `${d} ngày nữa` : (() => { const x = new Date(Date.now() + d * 86400000); return `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}` })())
+  const Row = ({ x }) => (
+    <button type="button" className={`er-row ${!x.done && x.diff <= 1 && x.diff >= 0 ? 'er-hot' : ''} ${x.done ? 'er-done' : ''} ${x.diff < 0 && !x.done && kind(x.t.title) !== 'Coi thi' ? 'er-late' : ''} ${passed(x) ? 'er-done' : ''}`} onClick={() => onOpen(x.t.id)}>
+      <span className="er-when">{x.done ? '✓' : x.diff < 0 ? (kind(x.t.title) === 'Coi thi' ? 'Đã qua' : 'Quá hạn') : when(x.diff)}</span>
+      <span className={`role-tag rt-${{ 'Coi thi': 'coi', 'Ra đề': 'de', 'Phản biện đề': 'pb' }[kind(x.t.title)] || 'coi'}`}>{kind(x.t.title)}</span>
+      <span className="er-title">{x.t.title.slice(kind(x.t.title).length + 1).trim()}</span>
+    </button>
+  )
   return (
-    <div className="exam-remind">
-      <div className="er-head">📅 Lịch coi thi & hạn nộp đề của bạn <span className="muted small">(7 ngày tới)</span></div>
-      {items.map(({ t, diff }) => (
-        <button key={t.id} type="button" className={`er-row ${diff <= 1 ? 'er-hot' : ''}`} onClick={() => onOpen(t.id)}>
-          <span className="er-when">{when(diff)}</span>
-          <span className="er-title">{t.title}</span>
-        </button>
-      ))}
-    </div>
+    <aside className="exam-remind">
+      <div className="er-head">📅 Lịch thi {mine ? 'của tôi' : 'đã giao'} <span className="muted small">· {todo.length} sắp tới</span></div>
+      {late.map((x) => <Row key={x.t.id} x={x} />)}
+      {todo.map((x) => <Row key={x.t.id} x={x} />)}
+      {!todo.length && !late.length && <div className="muted small" style={{ padding: 6 }}>Không còn lịch nào sắp tới.</div>}
+      {done.length > 0 && <button type="button" className="link small" style={{ marginTop: 6 }} onClick={() => setShowDone(!showDone)}>{showDone ? '▾' : '▸'} Đã xong / đã qua ({done.length})</button>}
+      {showDone && done.map((x) => <Row key={x.t.id} x={x} />)}
+    </aside>
   )
 }

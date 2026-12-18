@@ -886,3 +886,14 @@ body { background: linear-gradient(170deg, #e9f8f1 0%, #f4fcf9 45%, #eefaf5 100%
 .chip-lead .star { opacity: 1; }
 .lead-hint { font-size: 12px; color: #7a6a4a; margin-top: 4px; }
 .lead-tag { display: inline-block; font-size: 11px; font-weight: 700; color: #8a5a00; background: #fff1d6; border: 1px solid #f0d39a; border-radius: 99px; padding: 0 7px; margin-right: 6px; }
+
+/* Việc của tôi: 2 nửa — việc chung | lịch thi riêng */
+.mt-split.has-exam { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 14px; align-items: start; }
+@media (max-width: 1100px) { .mt-split.has-exam { grid-template-columns: 1fr; } .mt-split.has-exam .exam-remind { order: -1; } }
+.mt-split .exam-remind { position: sticky; top: 10px; max-height: calc(100vh - 40px); overflow-y: auto; margin-bottom: 0; }
+.er-row { align-items: flex-start; }
+.er-row .role-tag { flex: none; font-size: 10.5px; padding: 0 6px; margin-top: 1px; }
+.er-title { flex: 1; min-width: 0; font-size: 12.5px; line-height: 1.35; }
+.er-when { min-width: 62px; flex: none; font-size: 11.5px; }
+.er-done { opacity: .55; }
+.er-late .er-when { color: var(--red, #d23f31); }
