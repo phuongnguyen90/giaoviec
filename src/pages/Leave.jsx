@@ -114,7 +114,7 @@ export default function Leave() {
                   <tr key={l.id} className={isNew ? 'row-new' : ''}>
                     {tab !== 'mine' && <td className="strong">{displayName(byId[l.user_id])}<div className="muted small">{deptName(l.department)}</div></td>}
                     <td><b>{l.course}</b><div className="muted small">Lớp {l.class_name}</div></td>
-                    <td data-l="Nghỉ" className="nowrap">{fmtDay(l.leave_date)}<div className="muted small">{l.periods && `Tiết ${l.periods}`}{l.room && ` · ${l.room}`}</div></td>
+                    <td data-l="Nghỉ" className="nowrap">{fmtDay(l.leave_date)}<div className="muted small">{fmtPeriods(l.periods)}{l.room && ` · ${l.room}`}</div></td>
                     <td data-l="Lý do" className="small">{l.reason || '—'}</td>
                     <td>
                       <B map={LEAVE_STATUS} k={l.status} />
@@ -122,7 +122,7 @@ export default function Leave() {
                       {l.review_note && <div className="small note">“{l.review_note}”</div>}
                     </td>
                     <td data-l="Dạy bù" className="nowrap">
-                      {l.makeup_date ? <>{fmtDay(l.makeup_date)}<div className="muted small">{l.makeup_periods && `Tiết ${l.makeup_periods}`}{l.makeup_room && ` · ${l.makeup_room}`}</div></> : <span className="muted">Chưa có</span>}
+                      {l.makeup_date ? <>{fmtDay(l.makeup_date)}<div className="muted small">{fmtPeriods(l.makeup_periods)}{l.makeup_room && ` · ${l.makeup_room}`}</div></> : <span className="muted">Chưa có</span>}
                     </td>
                     <td>
                       {l.status === 'approved' ? <B map={MAKEUP_STATUS} k={l.makeup_status} /> : <span className="muted">—</span>}
@@ -165,8 +165,8 @@ function LeaveForm({ leave, onClose }) {
   const isNew = !leave.id
   const onlyMakeup = leave.status === 'approved'
   const [f, setF] = useState({
-    course: leave.course || '', class_name: leave.class_name || '', leave_date: leave.leave_date || '', periods: leave.periods || '1-4',
-    room: leave.room || '', reason: leave.reason || '', makeup_date: leave.makeup_date || '', makeup_periods: leave.makeup_periods || '1-4',
+    course: leave.course || '', class_name: leave.class_name || '', leave_date: leave.leave_date || '', periods: leave.periods || 'Sáng 1-4',
+    room: leave.room || '', reason: leave.reason || '', makeup_date: leave.makeup_date || '', makeup_periods: leave.makeup_periods || 'Sáng 1-4',
     makeup_room: leave.makeup_room || '',
   })
   const [hasMakeup, setHasMakeup] = useState(Boolean(leave.makeup_date))
@@ -197,7 +197,7 @@ function LeaveForm({ leave, onClose }) {
           </div>
           <div className="grid-3">
             <label className="field">Ngày nghỉ<input className="input" type="date" value={f.leave_date} onChange={set('leave_date')} required /></label>
-            <label className="field">Tiết (mặc định 4 tiết)<input className="input no-cap" value={f.periods} onChange={set('periods')} placeholder="VD: 1-4" />
+            <label className="field">Buổi / tiết<input className="input no-cap" value={f.periods} onChange={set('periods')} placeholder="VD: Sáng 1-4" />
               <PeriodChips value={f.periods} onPick={(v) => setF((x) => ({ ...x, periods: v }))} /></label>
             <label className="field">Phòng<input className="input no-cap" value={f.room} onChange={set('room')} /></label>
           </div>
@@ -209,7 +209,7 @@ function LeaveForm({ leave, onClose }) {
         {hasMakeup && (
           <div className="grid-3">
             <label className="field">Ngày dạy bù<input className="input" type="date" value={f.makeup_date} onChange={set('makeup_date')} required /></label>
-            <label className="field">Tiết<input className="input no-cap" value={f.makeup_periods} onChange={set('makeup_periods')} placeholder="VD: 1-4" />
+            <label className="field">Tiết<input className="input no-cap" value={f.makeup_periods} onChange={set('makeup_periods')} placeholder="VD: Sáng 1-4" />
               <PeriodChips value={f.makeup_periods} onPick={(v) => setF((x) => ({ ...x, makeup_periods: v }))} /></label>
             <label className="field">Phòng<input className="input no-cap" value={f.makeup_room} onChange={set('makeup_room')} /></label>
           </div>
@@ -229,9 +229,9 @@ function LeaveSummary({ l }) {
   return (
     <div className="desc" style={{ marginTop: 0, marginBottom: 12 }}>
       <b>{displayName(byId[l.user_id])}</b> — {deptName(l.department)}{'\n'}
-      Nghỉ: {l.course}, lớp {l.class_name}, {fmtDay(l.leave_date)}{l.periods && `, tiết ${l.periods}`}{l.room && `, phòng ${l.room}`}{'\n'}
+      Nghỉ: {l.course}, lớp {l.class_name}, {fmtDay(l.leave_date)}{l.periods && `, ${fmtPeriods(l.periods).toLowerCase()}`}{l.room && `, phòng ${l.room}`}{'\n'}
       Lý do: {l.reason || '—'}{'\n'}
-      Dạy bù dự kiến: {l.makeup_date ? `${fmtDay(l.makeup_date)}${l.makeup_periods ? `, tiết ${l.makeup_periods}` : ''}${l.makeup_room ? `, phòng ${l.makeup_room}` : ''}` : 'chưa có'}{'\n'}
+      Dạy bù dự kiến: {l.makeup_date ? `${fmtDay(l.makeup_date)}${l.makeup_periods ? `, ${fmtPeriods(l.makeup_periods).toLowerCase()}` : ''}${l.makeup_room ? `, phòng ${l.makeup_room}` : ''}` : 'chưa có'}{'\n'}
       Đăng ký lúc {fmtDateTime(l.created_at)}
     </div>
   )
@@ -273,13 +273,20 @@ function AcademicModal({ leave, onClose, act }) {
   )
 }
 
-// Chọn nhanh 4 tiết theo buổi (khoa thường dạy 4 tiết/buổi)
+// Chọn nhanh: mỗi buổi đánh số tiết lại từ 1 — sáng, chiều 4 tiết (1-4); tối 3 tiết (1-3)
 function PeriodChips({ value, onPick }) {
   return (
     <span className="period-chips">
-      {[['Sáng', '1-4'], ['Chiều', '6-9'], ['Tối', '11-14']].map(([l, v]) => (
-        <button key={v} type="button" className={`qg ${value === v ? 'on' : ''}`} onClick={() => onPick(v)}>{l} {v}</button>
+      {['Sáng 1-4', 'Chiều 1-4', 'Tối 1-3'].map((v) => (
+        <button key={v} type="button" className={`qg ${value === v ? 'on' : ''}`} onClick={() => onPick(v)}>{v}</button>
       ))}
     </span>
   )
+}
+
+// "Sáng 1-4" → "Sáng, tiết 1-4"; "1-3" → "Tiết 1-3"
+export function fmtPeriods(p) {
+  if (!p) return ''
+  const m = String(p).match(/^(Sáng|Chiều|Tối)\s*,?\s*(?:tiết\s*)?(.*)$/i)
+  return m ? `${m[1]}${m[2] ? `, tiết ${m[2]}` : ''}` : `Tiết ${p}`
 }
