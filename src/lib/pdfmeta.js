@@ -19,7 +19,7 @@ async function loadPdfjs() {
 }
 
 // Ghép các mẩu chữ thành dòng; khoảng trống lớn giữa hai mẩu => tách cột
-async function pageLines(page) {
+async function pageLines(page, keepRow = false) {
   const tc = await page.getTextContent()
   const rows = new Map()
   for (const it of tc.items) {
@@ -38,7 +38,8 @@ async function pageLines(page) {
       const gap = items[i].x - (prev.x + prev.w)
       if (gap > 40) segs.push([items[i]]); else segs[segs.length - 1].push(items[i])
     }
-    for (const seg of segs) out.push(seg.map((s) => s.s).join(' ').replace(/\s+/g, ' ').trim())
+    if (keepRow) out.push(segs.map((seg) => seg.map((s) => s.s).join(' ')).join(' | ').replace(/\s+/g, ' ').trim())
+    else for (const seg of segs) out.push(seg.map((s) => s.s).join(' ').replace(/\s+/g, ' ').trim())
   }
   return out.filter(Boolean)
 }
@@ -120,4 +121,13 @@ export async function sha256(file) {
   const buf = await file.arrayBuffer()
   const h = await crypto.subtle.digest('SHA-256', buf)
   return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}
+
+// Toàn bộ các dòng (giữ nguyên hàng của bảng) — dùng cho lịch coi thi dạng PDF
+export async function extractPdfRows(file, maxPages = 40) {
+  const pdfjs = await loadPdfjs()
+  const doc = await pdfjs.getDocument({ data: await file.arrayBuffer() }).promise
+  const rows = []
+  for (let p = 1; p <= Math.min(doc.numPages, maxPages); p++) rows.push(...(await pageLines(await doc.getPage(p), true)))
+  return rows.map((r) => r.split(' | '))
 }

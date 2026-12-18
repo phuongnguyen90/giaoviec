@@ -1,0 +1,244 @@
+import { useEffect, useState } from 'react'
+import { useApp } from '../lib/store'
+import { supabase } from '../lib/supabase'
+import { QUICK_GROUPS } from '../lib/constants'
+import { DOC_TYPES, extractPdfMeta, extractPdfRows, sha256 } from '../lib/pdfmeta'
+import { parseExamFile } from '../lib/exam'
+import { displayName, fmtSize, roleName, toLocalInput, userRoles } from '../lib/utils'
+
+const DOCS = 'docs'
+const MODES = [['notify', 'Chỉ thông báo'], ['task', 'Kèm giao việc'], ['exam', 'Lịch coi thi']]
+
+function plusDays(d) { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(17, 0, 0, 0); return toLocalInput(x) }
+
+// Văn bản chờ gửi: 3 chế độ — thông báo / kèm giao việc / lịch coi thi (tự giao cho cán bộ có tên trong lịch)
+export default function DocDrafts({ drafts, setDrafts, onDone }) {
+  const { me, activeProfiles, byId, notify, reload } = useApp()
+  const [items, setItems] = useState({})
+  const [busy, setBusy] = useState('')
+  const roles = userRoles(me)
+  const defRole = roles.find((r) => r === 'academic') || roles.find((r) => r !== 'admin') || roles[0]
+
+  useEffect(() => {
+    drafts.forEach(async (d) => {
+      if (items[d.key]) return
+      setItems((s) => ({ ...s, [d.key]: { loading: true } }))
+      if (d.link) {
+        setItems((s) => ({ ...s, [d.key]: base({ doc_type: 'Công văn', summary: '', external_url: '' }) }))
+        return
+      }
+      const f = d.file
+      const isPdf = /\.pdf$/i.test(f.name)
+      const isSheet = /\.(xlsx|xls|csv)$/i.test(f.name)
+      const examHint = isSheet || /coi[\s_-]*thi|l[iị]ch[\s_-]*thi/i.test(f.name)
+      const [meta, hash] = await Promise.all([
+        isPdf ? extractPdfMeta(f) : Promise.resolve({ summary: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), scanned: !isSheet }),
+        sha256(f),
+      ])
+      const dup = (await supabase.from('documents').select('id, file_path').eq('file_hash', hash).limit(1)).data?.[0] || null
+      let slots = []
+      const examLike = examHint || /coi thi|lịch thi/i.test(meta.excerpt || '')
+      if (examLike) {
+        try { slots = await parseExamFile(f, activeProfiles, isPdf ? await extractPdfRows(f) : null) } catch { slots = [] }
+      }
+      setItems((s) => ({ ...s, [d.key]: base({ ...meta, doc_type: meta.doc_type || (examLike ? 'Thông báo' : ''), hash, dup, slots,
+        mode: examLike && slots.length ? 'exam' : 'notify', summary: meta.summary }) }))
+    })
+  }, [drafts]) // eslint-disable-line
+
+  function base(x) {
+    return { doc_type: '', number: '', issued_date: '', issuer: '', summary: '', external_url: '', audience: ['all'], people: [],
+      require_ack: false, due_date: '', mode: 'notify', deadline: plusDays(7), requires_evidence: false, report_mode: 'all',
+      role: defRole, duration: 120, slots: [], ...x }
+  }
+  const upd = (k, patch) => setItems((s) => ({ ...s, [k]: { ...s[k], ...patch } }))
+  const updSlot = (k, key, patch) => setItems((s) => ({ ...s, [k]: { ...s[k], slots: s[k].slots.map((x) => (x.key === key ? { ...x, ...patch } : x)) } }))
+  const remove = (k) => setDrafts((ds) => ds.filter((d) => d.key !== k))
+
+  const recipientsOf = (it) => {
+    if (it.mode === 'exam') return [...new Set(it.slots.flatMap((x) => x.people))]
+    const ids = new Set(it.people)
+    it.audience.forEach((a) => { const g = QUICK_GROUPS.find((x) => x.key === a); if (g) activeProfiles.filter(g.match).forEach((p) => ids.add(p.id)) })
+    return [...ids]
+  }
+
+  const publishOne = async (d) => {
+    const it = items[d.key]
+    if (!it || it.loading) return false
+    if (!it.summary?.trim()) { notify('Thiếu trích yếu', 'err'); return false }
+    const recipients = recipientsOf(it)
+    if (!recipients.length) { notify('Chưa có người nhận', 'err'); return false }
+    if (it.mode !== 'notify' && !it.role) { notify('Bạn không có chức danh để giao việc', 'err'); return false }
+
+    let file_path = null, file_name = '', file_size = 0
+    if (d.file) {
+      const year = (it.issued_date || new Date().toISOString()).slice(0, 4)
+      const ext = (d.file.name.match(/\.[a-z0-9]+$/i)?.[0] || '.pdf').toLowerCase()
+      file_path = it.dup?.file_path || `${year}/${it.hash}${ext}`
+      file_name = d.file.name; file_size = d.file.size
+      if (!it.dup?.file_path) {
+        const up = await supabase.storage.from(DOCS).upload(file_path, d.file, { upsert: false, contentType: d.file.type || undefined })
+        if (up.error && !/exists|Duplicate/i.test(up.error.message)) { notify(up.error.message, 'err'); return false }
+      }
+    }
+    const ins = await supabase.from('documents').insert({
+      doc_type: it.doc_type || '', number: it.number || '', issued_date: it.issued_date || null, issuer: it.issuer || '',
+      summary: it.summary.trim(), excerpt: (it.excerpt || '').slice(0, 2500), file_path, file_hash: it.hash || null, file_name, file_size,
+      external_url: it.external_url || '', audience: it.mode === 'exam' ? ['exam'] : it.audience, recipients,
+      require_ack: it.require_ack, due_date: it.due_date || (it.mode === 'task' ? it.deadline.slice(0, 10) : null), created_by: me.id,
+    }).select('id').single()
+    if (ins.error) { notify(ins.error.message, 'err'); return false }
+    const docId = ins.data.id
+    const ref = `${it.doc_type || 'Văn bản'}${it.number ? ' số ' + it.number : ''}`
+
+    const mk = async (title, description, deadline, people, req, report) => {
+      const r = await supabase.rpc('create_task', { p_title: title.slice(0, 200), p_description: description, p_deadline: deadline,
+        p_requires_evidence: req, p_assigned_as: it.role, p_assignees: people })
+      if (r.error) { notify(r.error.message, 'err'); return false }
+      await supabase.rpc('task_set_extra', { p_id: r.data, p_report_mode: report, p_document: docId })
+      return true
+    }
+    if (it.mode === 'task') {
+      await mk(it.summary, `Thực hiện theo ${ref}${it.issuer ? ' của ' + it.issuer : ''}. Xem văn bản kèm theo.`,
+        new Date(it.deadline).toISOString(), recipients, it.requires_evidence, it.report_mode)
+    }
+    if (it.mode === 'exam') {
+      let n = 0
+      for (const s of it.slots.filter((x) => x.people.length && x.date)) {
+        setBusy(`Đang tạo lịch coi thi ${++n}/${it.slots.length}…`)
+        const start = new Date(`${s.date}T${s.time || '07:00'}:00`)
+        const end = new Date(start.getTime() + (Number(it.duration) || 120) * 60000)
+        const title = `Coi thi: ${s.subject || 'học phần'}${s.cls ? ' – ' + s.cls : ''}${s.room ? ' – P.' + s.room : ''} – ${start.toLocaleDateString('vi-VN')} ${s.time}`
+        await mk(title, `Coi thi lúc ${s.time} ngày ${start.toLocaleDateString('vi-VN')}${s.room ? ', phòng ' + s.room : ''}. Cùng coi: ${s.people.map((id) => displayName(byId[id])).join(', ')}. Theo ${ref}.`,
+          end.toISOString(), s.people, false, 'none')
+      }
+    }
+    return true
+  }
+
+  const publishAll = async () => {
+    setBusy('Đang gửi…')
+    let ok = 0
+    for (const d of drafts) if (await publishOne(d)) { ok++; remove(d.key) }
+    setBusy('')
+    if (ok) { notify(`Đã gửi ${ok} văn bản`); onDone(); reload() }
+  }
+
+  return (
+    <div className="panel" style={{ padding: 12 }}>
+      <div className="row-gap" style={{ marginBottom: 8 }}>
+        <b>Văn bản chờ gửi ({drafts.length})</b><span className="spacer" />
+        {busy && <span className="small muted"><span className="spinner" /> {busy}</span>}
+        <button className="btn btn-ghost btn-sm" onClick={() => setDrafts([])}>Bỏ tất cả</button>
+        <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={publishAll}>Gửi {drafts.length} văn bản</button>
+      </div>
+      {drafts.map((d) => {
+        const it = items[d.key]
+        if (!it || it.loading) return <div key={d.key} className="draft muted small"><span className="spinner" /> Đang đọc {d.file?.name}…</div>
+        const unmatched = [...new Set(it.slots.flatMap((s) => s.unmatched))]
+        return (
+          <div key={d.key} className="draft">
+            <div className="row-gap small">
+              {d.file ? <b>📄 {d.file.name}</b> : <b>🔗 Văn bản dạng liên kết</b>}
+              {d.file && <span className="muted">{fmtSize(d.file.size)}{it.pages ? ` · ${it.pages} trang` : ''}</span>}
+              {it.scanned && d.file && /\.pdf$/i.test(d.file.name) && <span className="tag">PDF scan — kiểm tra thông tin</span>}
+              {it.dup && <span className="tag tag-role">Tệp đã có — không tải lại</span>}
+              <span className="spacer" />
+              <div className="seg-sm">{MODES.map(([k, l]) => <button key={k} className={it.mode === k ? 'on' : ''} onClick={() => upd(d.key, { mode: k })}>{l}</button>)}</div>
+              <button className="link danger" onClick={() => remove(d.key)}>bỏ</button>
+            </div>
+            <div className="draft-grid">
+              <select className="input input-sm" value={it.doc_type} onChange={(e) => upd(d.key, { doc_type: e.target.value })}>
+                <option value="">Loại…</option>{DOC_TYPES.map((t) => <option key={t}>{t}</option>)}
+              </select>
+              <input className="input input-sm" placeholder="Số hiệu" value={it.number} onChange={(e) => upd(d.key, { number: e.target.value })} />
+              <input className="input input-sm" type="date" value={it.issued_date} onChange={(e) => upd(d.key, { issued_date: e.target.value })} title="Ngày ban hành" />
+              <input className="input input-sm" placeholder="Cơ quan ban hành" value={it.issuer} onChange={(e) => upd(d.key, { issuer: e.target.value })} />
+            </div>
+            <input className="input input-sm" style={{ marginTop: 6 }} placeholder={it.mode === 'task' ? 'Trích yếu — cũng là tên công việc' : 'Trích yếu (về việc…)'} value={it.summary} onChange={(e) => upd(d.key, { summary: e.target.value })} />
+            {d.link && <input className="input input-sm" style={{ marginTop: 6 }} placeholder="Dán đường liên kết tới văn bản" value={it.external_url} onChange={(e) => upd(d.key, { external_url: e.target.value })} />}
+
+            {it.mode !== 'exam' && (
+              <div className="row-gap" style={{ marginTop: 6 }}>
+                <span className="small muted">{it.mode === 'task' ? 'Giao cho:' : 'Gửi tới:'}</span>
+                {QUICK_GROUPS.slice(0, 6).map((g) => {
+                  const on = it.audience.includes(g.key)
+                  return <button key={g.key} type="button" className={`qg ${on ? 'on' : ''}`} style={{ padding: '2px 9px' }}
+                    onClick={() => upd(d.key, { audience: on ? it.audience.filter((x) => x !== g.key) : [...it.audience.filter((x) => g.key === 'all' ? false : x !== 'all'), g.key] })}>{g.label}</button>
+                })}
+                <select className="input input-sm" style={{ width: 170 }} value="" onChange={(e) => e.target.value && upd(d.key, { people: [...new Set([...it.people, e.target.value])] })}>
+                  <option value="">+ Thêm người…</option>
+                  {activeProfiles.map((p) => <option key={p.id} value={p.id}>{displayName(p)}</option>)}
+                </select>
+                {it.people.map((id) => <span key={id} className="chip chip-sel">{displayName(byId[id])}<button onClick={() => upd(d.key, { people: it.people.filter((x) => x !== id) })}>✕</button></span>)}
+                <span className="small strong">{recipientsOf(it).length} người</span>
+              </div>
+            )}
+
+            {it.mode === 'notify' && (
+              <div className="row-gap" style={{ marginTop: 6 }}>
+                <label className="check small"><input type="checkbox" checked={it.require_ack} onChange={(e) => upd(d.key, { require_ack: e.target.checked })} /> Yêu cầu xác nhận đã đọc</label>
+                <label className="inline small">Hạn xử lý <input className="input input-sm" type="date" value={it.due_date} onChange={(e) => upd(d.key, { due_date: e.target.value })} /></label>
+              </div>
+            )}
+
+            {it.mode === 'task' && (
+              <div className="row-gap draft-task">
+                <label className="inline small">Hạn chót <input className="input input-sm" type="datetime-local" value={it.deadline} onChange={(e) => upd(d.key, { deadline: e.target.value })} /></label>
+                <label className="check small"><input type="checkbox" checked={it.requires_evidence} onChange={(e) => upd(d.key, { requires_evidence: e.target.checked })} /> Bắt buộc minh chứng</label>
+                <select className="input input-sm" style={{ width: 'auto' }} value={it.report_mode} onChange={(e) => upd(d.key, { report_mode: e.target.value })}>
+                  <option value="all">Email khi tất cả xong</option><option value="each">Email mỗi người xong</option><option value="none">Không email</option>
+                </select>
+                <select className="input input-sm" style={{ width: 'auto' }} value={it.role} onChange={(e) => upd(d.key, { role: e.target.value })}>
+                  {roles.map((r) => <option key={r} value={r}>Giao với tư cách {roleName(r)}</option>)}
+                </select>
+              </div>
+            )}
+
+            {it.mode === 'exam' && (
+              <div style={{ marginTop: 8 }}>
+                <div className="row-gap small" style={{ marginBottom: 6 }}>
+                  <b>{it.slots.length} buổi coi thi · {recipientsOf(it).length} cán bộ được nhận diện</b>
+                  <label className="inline">Thời lượng mỗi buổi <input className="input input-sm" style={{ width: 70 }} type="number" value={it.duration} onChange={(e) => upd(d.key, { duration: e.target.value })} /> phút</label>
+                  <select className="input input-sm" style={{ width: 'auto' }} value={it.role} onChange={(e) => upd(d.key, { role: e.target.value })}>
+                    {roles.map((r) => <option key={r} value={r}>Giao với tư cách {roleName(r)}</option>)}
+                  </select>
+                </div>
+                {it.slots.length === 0 && <div className="alert alert-warn">Không nhận diện được tên giảng viên nào trong tệp. Tệp Excel có cột “Cán bộ coi thi” cho kết quả tốt nhất; PDF scan không đọc được.</div>}
+                {unmatched.length > 0 && <div className="alert alert-warn small" style={{ marginBottom: 6 }}>Tên không có trong danh sách Khoa (bỏ qua hoặc gán tay ở từng dòng): {unmatched.join(', ')}</div>}
+                {it.slots.length > 0 && (
+                  <div className="table-wrap" style={{ maxHeight: 360, overflowY: 'auto' }}>
+                    <table className="table compact stack">
+                      <thead><tr><th>Ngày</th><th>Giờ</th><th>Học phần · Lớp</th><th>Phòng</th><th>Cán bộ coi thi</th><th /></tr></thead>
+                      <tbody>
+                        {it.slots.map((s) => (
+                          <tr key={s.key}>
+                            <td><input className="input input-sm" type="date" value={s.date} onChange={(e) => updSlot(d.key, s.key, { date: e.target.value })} /></td>
+                            <td><input className="input input-sm" style={{ width: 80 }} value={s.time} onChange={(e) => updSlot(d.key, s.key, { time: e.target.value })} /></td>
+                            <td className="small">{s.subject}{s.cls && <div className="muted">{s.cls}</div>}</td>
+                            <td className="small">{s.room}</td>
+                            <td>
+                              <div className="chips">
+                                {s.people.map((id) => <span key={id} className="chip chip-sel">{displayName(byId[id])}<button onClick={() => updSlot(d.key, s.key, { people: s.people.filter((x) => x !== id) })}>✕</button></span>)}
+                                {s.unmatched.map((n) => <span key={n} className="chip chip-overdue" title="Không có trong danh sách Khoa">{n}</span>)}
+                                <select className="input input-sm" style={{ width: 120 }} value="" onChange={(e) => e.target.value && updSlot(d.key, s.key, { people: [...new Set([...s.people, e.target.value])] })}>
+                                  <option value="">+ Gán</option>{activeProfiles.map((p) => <option key={p.id} value={p.id}>{displayName(p)}</option>)}
+                                </select>
+                              </div>
+                            </td>
+                            <td><button className="link danger" onClick={() => upd(d.key, { slots: it.slots.filter((x) => x.key !== s.key) })}>bỏ</button></td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                )}
+                <p className="muted small">Mỗi buổi tạo một việc “Coi thi” giao cho đúng các cán bộ trong dòng đó, hạn = giờ kết thúc buổi thi; cán bộ được nhắc “sắp đến hạn” trước 3 ngày và tick sau khi coi xong.</p>
+              </div>
+            )}
+          </div>
+        )
+      })}
+    </div>
+  )
+}

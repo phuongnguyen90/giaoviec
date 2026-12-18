@@ -423,3 +423,4 @@ details summary { cursor: pointer; }
   .draft-grid { grid-template-columns: 1fr 1fr; }
   .dropzone { padding: 14px 10px; }
 }
+.draft-task { margin-top: 6px; padding: 8px; background: var(--gold-50); border-radius: 9px; }

@@ -9,6 +9,7 @@ import { DOC_TYPES, extractPdfMeta, sha256 } from '../lib/pdfmeta'
 import { canAssign, displayName, fmtDate, fmtDateTime, fmtSize } from '../lib/utils'
 import { exportXlsx, stamp } from '../lib/excel'
 import Archive from '../components/Archive'
+import DocDrafts from '../components/DocDrafts'
 
 const PAGE = 40
 const DOCS = 'docs'
@@ -89,7 +90,7 @@ export default function Documents() {
       {tab === 'archive' ? <Archive /> : (
         <>
           {manager && <DropZone onFiles={(fs) => setDrafts((d) => [...d, ...fs])} onLink={() => setDrafts((d) => [...d, { link: true, key: Math.random() }])} />}
-          {drafts.length > 0 && <Drafts drafts={drafts} setDrafts={setDrafts} onDone={load} />}
+          {drafts.length > 0 && <DocDrafts drafts={drafts} setDrafts={setDrafts} onDone={load} />}
 
           <div className="toolbar">
             <input className="input search" placeholder="Tìm số hiệu, trích yếu, cơ quan, nội dung…" value={f.q} onChange={set('q')} />
@@ -159,119 +160,11 @@ function DropZone({ onFiles, onLink }) {
     <div className={`dropzone ${over ? 'over' : ''}`} onClick={() => ref.current.click()}
       onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
       onDrop={(e) => { e.preventDefault(); setOver(false); take(e.dataTransfer.files) }}>
-      <input ref={ref} type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.jpg,.png" hidden onChange={(e) => { take(e.target.files); e.target.value = '' }} />
+      <input ref={ref} type="file" multiple accept=".pdf,.doc,.docx,.xls,.xlsx,.csv,.jpg,.png" hidden onChange={(e) => { take(e.target.files); e.target.value = '' }} />
       <div className="dz-icon">⤓</div>
-      <div><b>Thả tệp PDF văn bản vào đây</b> (được nhiều tệp cùng lúc) hoặc bấm để chọn</div>
-      <div className="small muted">Hệ thống tự đọc số hiệu, ngày ban hành, loại văn bản, trích yếu. Tệp trùng chỉ lưu một lần.</div>
+      <div><b>Thả tệp văn bản vào đây</b> (PDF, Excel… được nhiều tệp cùng lúc) hoặc bấm để chọn</div>
+      <div className="small muted">Tự đọc số hiệu, ngày, loại, trích yếu · Chọn: Chỉ thông báo / Kèm giao việc / Lịch coi thi (tự giao cho cán bộ có tên trong lịch)</div>
       <button type="button" className="link small" onClick={(e) => { e.stopPropagation(); onLink() }}>Hoặc chỉ dán đường liên kết (Google Drive, email…) — không tốn dung lượng</button>
-    </div>
-  )
-}
-
-function Drafts({ drafts, setDrafts, onDone }) {
-  const [busy, setBusy] = useState(false)
-  const [items, setItems] = useState({})
-  const { me, activeProfiles, notify } = useApp()
-
-  useEffect(() => {
-    drafts.forEach(async (d) => {
-      if (items[d.key] || d.link) return
-      setItems((s) => ({ ...s, [d.key]: { loading: true } }))
-      const isPdf = /\.pdf$/i.test(d.file.name)
-      const [meta, hash] = await Promise.all([isPdf ? extractPdfMeta(d.file) : Promise.resolve({ summary: d.file.name.replace(/\.[^.]+$/, ''), scanned: true }), sha256(d.file)])
-      const dup = await supabase.from('documents').select('id, number, summary, file_path').eq('file_hash', hash).limit(1)
-      setItems((s) => ({ ...s, [d.key]: { ...meta, hash, dup: dup.data?.[0] || null, audience: ['all'], people: [], require_ack: false, due_date: '' } }))
-    })
-    drafts.filter((d) => d.link && !items[d.key]).forEach((d) => setItems((s) => ({ ...s, [d.key]: {
-      doc_type: 'Công văn', number: '', issued_date: '', issuer: '', summary: '', external_url: '', audience: ['all'], people: [], require_ack: false, due_date: '' } })))
-  }, [drafts]) // eslint-disable-line
-
-  const upd = (k, patch) => setItems((s) => ({ ...s, [k]: { ...s[k], ...patch } }))
-  const remove = (k) => setDrafts((ds) => ds.filter((d) => d.key !== k))
-
-  const recipientsOf = (it) => {
-    const ids = new Set(it.people)
-    it.audience.forEach((a) => { const g = QUICK_GROUPS.find((x) => x.key === a); if (g) activeProfiles.filter(g.match).forEach((p) => ids.add(p.id)) })
-    return [...ids]
-  }
-
-  const publishOne = async (d) => {
-    const it = items[d.key]
-    if (!it || it.loading) return false
-    if (!it.summary?.trim()) { notify('Thiếu trích yếu', 'err'); return false }
-    const recipients = recipientsOf(it)
-    if (!recipients.length) { notify('Chưa chọn người nhận', 'err'); return false }
-    let file_path = null, file_name = '', file_size = 0
-    if (d.file) {
-      const year = (it.issued_date || new Date().toISOString()).slice(0, 4)
-      const ext = (d.file.name.match(/\.[a-z0-9]+$/i)?.[0] || '.pdf').toLowerCase()
-      file_path = it.dup?.file_path || `${year}/${it.hash}${ext}`
-      file_name = d.file.name; file_size = d.file.size
-      if (!it.dup?.file_path) {
-        const up = await supabase.storage.from(DOCS).upload(file_path, d.file, { upsert: false, contentType: d.file.type || 'application/pdf' })
-        if (up.error && !/exists|Duplicate/i.test(up.error.message)) { notify(up.error.message, 'err'); return false }
-      }
-    }
-    const { error } = await supabase.from('documents').insert({
-      doc_type: it.doc_type || '', number: it.number || '', issued_date: it.issued_date || null, issuer: it.issuer || '',
-      summary: it.summary.trim(), excerpt: (it.excerpt || '').slice(0, 2500), file_path, file_hash: it.hash || null, file_name, file_size,
-      external_url: it.external_url || '', audience: it.audience, recipients, require_ack: it.require_ack, due_date: it.due_date || null, created_by: me.id,
-    })
-    if (error) { notify(error.message, 'err'); return false }
-    return true
-  }
-
-  const publishAll = async () => {
-    setBusy(true)
-    let ok = 0
-    for (const d of drafts) if (await publishOne(d)) { ok++; remove(d.key) }
-    setBusy(false)
-    if (ok) { notify(`Đã gửi ${ok} văn bản`); onDone() }
-  }
-
-  return (
-    <div className="panel" style={{ padding: 12 }}>
-      <div className="row-gap" style={{ marginBottom: 8 }}>
-        <b>Văn bản chờ gửi ({drafts.length})</b><span className="spacer" />
-        <button className="btn btn-ghost btn-sm" onClick={() => setDrafts([])}>Bỏ tất cả</button>
-        <button className="btn btn-primary btn-sm" disabled={busy} onClick={publishAll}>{busy ? 'Đang gửi…' : `Gửi ${drafts.length} văn bản`}</button>
-      </div>
-      {drafts.map((d) => {
-        const it = items[d.key]
-        if (!it || it.loading) return <div key={d.key} className="draft muted small"><span className="spinner" /> Đang đọc {d.file?.name}…</div>
-        return (
-          <div key={d.key} className="draft">
-            <div className="row-gap small">
-              {d.file ? <b>📄 {d.file.name}</b> : <b>🔗 Văn bản dạng liên kết</b>}
-              {d.file && <span className="muted">{fmtSize(d.file.size)}{it.pages ? ` · ${it.pages} trang` : ''}</span>}
-              {it.scanned && d.file && <span className="tag">PDF ảnh scan — vui lòng kiểm tra thông tin</span>}
-              {it.dup && <span className="tag tag-role">Tệp đã có trên hệ thống — không tải lại</span>}
-              <span className="spacer" /><button className="link danger" onClick={() => remove(d.key)}>bỏ</button>
-            </div>
-            <div className="draft-grid">
-              <select className="input input-sm" value={it.doc_type} onChange={(e) => upd(d.key, { doc_type: e.target.value })}>
-                <option value="">Loại…</option>{DOC_TYPES.map((t) => <option key={t}>{t}</option>)}
-              </select>
-              <input className="input input-sm" placeholder="Số hiệu" value={it.number} onChange={(e) => upd(d.key, { number: e.target.value })} />
-              <input className="input input-sm" type="date" value={it.issued_date} onChange={(e) => upd(d.key, { issued_date: e.target.value })} title="Ngày ban hành" />
-              <input className="input input-sm" placeholder="Cơ quan ban hành" value={it.issuer} onChange={(e) => upd(d.key, { issuer: e.target.value })} />
-            </div>
-            <input className="input input-sm" style={{ marginTop: 6 }} placeholder="Trích yếu (về việc…)" value={it.summary} onChange={(e) => upd(d.key, { summary: e.target.value })} />
-            {d.link && <input className="input input-sm" style={{ marginTop: 6 }} placeholder="Dán đường liên kết tới văn bản" value={it.external_url} onChange={(e) => upd(d.key, { external_url: e.target.value })} />}
-            <div className="row-gap" style={{ marginTop: 6 }}>
-              <span className="small muted">Gửi tới:</span>
-              {QUICK_GROUPS.slice(0, 6).map((g) => {
-                const on = it.audience.includes(g.key)
-                return <button key={g.key} type="button" className={`qg ${on ? 'on' : ''}`} style={{ padding: '2px 9px' }}
-                  onClick={() => upd(d.key, { audience: on ? it.audience.filter((x) => x !== g.key) : [...it.audience.filter((x) => g.key === 'all' ? false : x !== 'all'), g.key] })}>{g.label}</button>
-              })}
-              <label className="check small"><input type="checkbox" checked={it.require_ack} onChange={(e) => upd(d.key, { require_ack: e.target.checked })} /> Yêu cầu xác nhận đã đọc</label>
-              <label className="inline small">Hạn xử lý <input className="input input-sm" type="date" value={it.due_date} onChange={(e) => upd(d.key, { due_date: e.target.value })} /></label>
-              <span className="small muted">{recipientsOf(it).length} người</span>
-            </div>
-          </div>
-        )
-      })}
     </div>
   )
 }
