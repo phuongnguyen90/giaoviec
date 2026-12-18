@@ -111,7 +111,7 @@ export default function Stats() {
       <div className="grid-2 gap-lg">
         <section>
           <h4 className="section-title">Theo bộ môn</h4>
-          <table className="table compact">
+          <div className="table-wrap"><table className="table compact">
             <thead><tr><th>Bộ môn</th><th>Lượt</th><th>Đúng hạn</th><th>Trễ</th><th>Quá hạn</th><th>Hoàn thành</th></tr></thead>
             <tbody>
               {Object.entries(data.perDept).filter(([, s]) => s.total).sort(byRate).map(([k, s]) => (
@@ -119,11 +119,11 @@ export default function Stats() {
                   <td className={s.overdue ? 'text-red' : ''}>{s.overdue}</td><td><Bar pct={rate(s)} /></td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
         <section>
           <h4 className="section-title">Theo người giao</h4>
-          <table className="table compact">
+          <div className="table-wrap"><table className="table compact">
             <thead><tr><th>Tư cách giao</th><th>Số việc</th><th>Lượt</th><th>Quá hạn</th><th>Hoàn thành</th></tr></thead>
             <tbody>
               {Object.entries(data.perRole).filter(([, s]) => s.tasks).sort(byRate).map(([k, s]) => (
@@ -131,7 +131,7 @@ export default function Stats() {
                   <td className={s.overdue ? 'text-red' : ''}>{s.overdue}</td><td><Bar pct={rate(s)} /></td></tr>
               ))}
             </tbody>
-          </table>
+          </table></div>
         </section>
       </div>
 

@@ -115,6 +115,8 @@ export const REMIND_RE = /^(Coi thi|Chấm thi|Ra đề|Phản biện đề):/
 function ExamPanel({ items, me, mine, onOpen }) {
   const [showDone, setShowDone] = useState(false)
   const [docId, setDocId] = useState(null)
+  const [more, setMore] = useState(false)
+  const LIMIT = typeof window !== 'undefined' && window.innerWidth < 640 ? 2 : 4
   const day = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime() }
   const today = day(new Date())
   const doneOf = (t) => (mine ? !!t.task_assignees.find((a) => a.user_id === me.id)?.done_at : t.task_assignees.every((a) => a.done_at))
@@ -142,7 +144,8 @@ function ExamPanel({ items, me, mine, onOpen }) {
       {docId && <DocViewer docId={docId} onClose={() => setDocId(null)} />}
       <div className="er-head"><span className="er-ic"><Icon name="exam" size={15} /></span>Lịch thi {mine ? 'của tôi' : 'đã giao'} <span className="muted small">· {todo.length} sắp tới</span></div>
       {late.map((x) => <Row key={x.t.id} x={x} />)}
-      {todo.map((x) => <Row key={x.t.id} x={x} />)}
+      {(more ? todo : todo.slice(0, Math.max(0, LIMIT - late.length))).map((x) => <Row key={x.t.id} x={x} />)}
+      {todo.length + late.length > LIMIT && <button type="button" className="link small er-more" onClick={() => setMore(!more)}>{more ? '▴ Thu gọn' : `▾ Xem thêm ${todo.length + late.length - LIMIT} lịch`}</button>}
       {!todo.length && !late.length && <div className="muted small" style={{ padding: 6 }}>Không còn lịch nào sắp tới.</div>}
       {done.length > 0 && <button type="button" className="link small" style={{ marginTop: 6 }} onClick={() => setShowDone(!showDone)}>{showDone ? '▾' : '▸'} Đã xong / đã qua ({done.length})</button>}
       {showDone && done.map((x) => <Row key={x.t.id} x={x} />)}
