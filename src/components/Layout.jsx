@@ -70,7 +70,7 @@ export default function Layout() {
         <div className="me-card">
           <div className="me-name">{displayName(me)}</div>
           <div className="me-roles">
-            {me.is_external ? <span className="tag">{me.affiliation || 'Tác giả ngoài khoa'}</span> : <>
+            {me.is_external ? <span className="tag">{me.affiliation || 'Tác giả ngoài khoa'}</span> : me.is_service ? <span className="tag tag-role">Tài khoản quản trị</span> : <>
             <span className="tag">Giảng viên</span>
             {roleBadges(me).map((r) => <span key={r} className="tag tag-role">{r}</span>)}</>}
           </div>

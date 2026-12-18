@@ -85,7 +85,7 @@ export function AppProvider({ children }) {
   }, [session, loadAll])
 
   const byId = useMemo(() => Object.fromEntries(profiles.map((p) => [p.id, p])), [profiles])
-  const activeProfiles = useMemo(() => profiles.filter((p) => p.active), [profiles])
+  const activeProfiles = useMemo(() => profiles.filter((p) => p.active && !p.is_service), [profiles])
 
   // ---- Thao tác ----
   // Gửi email báo cáo cho người giao việc (máy chủ tự kiểm tra điều kiện, chỉ gửi một lần)

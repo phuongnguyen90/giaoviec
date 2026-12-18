@@ -611,3 +611,7 @@ kbd { display: inline-block; font: 600 11.5px ui-monospace, monospace; backgroun
 .rv-act { display: flex; gap: 5px; align-items: center; justify-content: flex-end; }
 .rv-act .input { width: 190px; }
 @media (max-width: 760px) { .rv-row { grid-template-columns: 1fr; gap: 4px; } .rv-act { justify-content: flex-start; } .rv-act .input { flex: 1; width: auto; } }
+.st-redo { background: var(--orange-50); color: var(--orange); border: 1px solid #f5cba7; }
+.text-orange { color: var(--orange); }
+.rv-count .c-ret { color: var(--orange); }
+.chip-redo { background: var(--orange-50); color: var(--orange); border-color: #f5cba7; }

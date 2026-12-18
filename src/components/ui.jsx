@@ -27,8 +27,8 @@ export function AssigneeChips({ task, byId, max = 99, meId }) {
         const st = personStatus(task, a)
         return (
           <span key={a.user_id}
-            className={`chip ${isDone(task, a) ? 'chip-done' : ''} ${st === 'overdue' || st === 'returned' ? 'chip-overdue' : ''} ${st === 'review' ? 'chip-review' : ''} ${a.user_id === meId ? 'chip-me' : ''}`}
-            title={`${displayName(p)}${isDone(task, a) ? ' — đã xong' : st === 'review' ? ' — chờ duyệt kết quả' : st === 'returned' ? ' — bị trả lại' : ''}`}>
+            className={`chip ${isDone(task, a) ? 'chip-done' : ''} ${st === 'overdue' ? 'chip-overdue' : ''} ${st === 'returned' ? 'chip-redo' : ''} ${st === 'review' ? 'chip-review' : ''} ${a.user_id === meId ? 'chip-me' : ''}`}
+            title={`${displayName(p)}${isDone(task, a) ? ' — đã xong' : st === 'review' ? ' — chờ duyệt kết quả' : st === 'returned' ? ' — cần làm lại' : ''}`}>
             {shortName(p)}
           </span>
         )

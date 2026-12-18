@@ -43,7 +43,7 @@ export default function Board() {
 
   const by = (k) => filtered.filter((x) => x.st === k)
   const groups = [
-    { key: 'returned', label: 'Bị trả lại – cần làm lại', items: by('returned') },
+    { key: 'returned', label: 'Cần làm lại', items: by('returned') },
     { key: 'overdue', label: 'Quá hạn', items: by('overdue') },
     { key: 'soon', label: 'Sắp đến hạn', items: by('soon') },
     { key: 'ok', label: 'Đang thực hiện', items: by('ok') },
@@ -52,7 +52,7 @@ export default function Board() {
       items: filtered.filter((x) => x.st === 'done' || x.st === 'late_done').sort((a, b) => new Date(b.t.created_at) - new Date(a.t.created_at)),
       collapsed: status !== 'completed' },
   ]
-  const people = Object.values(byId).filter((p) => p.active).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'vi'))
+  const people = Object.values(byId).filter((p) => p.active && !p.is_service).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'vi'))
   const openTask = tasks.find((t) => t.id === openId)
   const pick = (s) => setStatus(status === s ? 'all' : s)
   const S = ({ s, tone, val, label }) => (

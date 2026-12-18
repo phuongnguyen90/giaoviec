@@ -46,8 +46,8 @@ export default function TaskDetail({ task, onClose }) {
   const waiting = task.task_assignees.filter((a) => task.requires_approval && a.done_at && a.review_status !== 'approved')
   const review = async (users, ok) => {
     let note = ''
-    if (!ok) { note = prompt('Lý do trả lại (người thực hiện sẽ thấy để sửa):', ''); if (!note?.trim()) return }
-    await rpc('review_result', { p_task: task.id, p_users: users, p_ok: ok, p_note: note }, ok ? `Đã duyệt Đạt ${users.length} kết quả` : 'Đã trả lại kết quả')
+    if (!ok) { note = prompt('Nội dung cần bổ sung / làm lại (người thực hiện sẽ thấy):', ''); if (!note?.trim()) return }
+    await rpc('review_result', { p_task: task.id, p_users: users, p_ok: ok, p_note: note }, ok ? `Đã duyệt Đạt ${users.length} kết quả` : 'Đã gửi đề nghị làm lại')
   }
   const openExtend = (ids) => { setExtFor(ids); setExtDate(plusDays(task.deadline, 3)) }
 
@@ -155,15 +155,15 @@ export default function TaskDetail({ task, onClose }) {
                       <div key={f.id}><button className="link small" onClick={() => openEvidence(f)}>{f.name}</button> <span className="muted small">{fmtSize(f.size)}</span></div>
                     ))}
                     {a.note && <div className="muted note small">“{a.note}”</div>}
-                    {task.requires_approval && a.review_note && <div className={`small ${a.review_status === 'returned' ? 'text-red' : 'text-green'}`}>{a.review_status === 'returned' ? `↩ Trả lại${a.return_count > 1 ? ` lần ${a.return_count}` : ''}: ` : '✓ '}{a.review_note}</div>}
+                    {task.requires_approval && a.review_note && <div className={`small ${a.review_status === 'returned' ? 'text-orange' : 'text-green'}`}>{a.review_status === 'returned' ? `↻ Cần làm lại${a.return_count > 1 ? ` (lần ${a.return_count})` : ''}: ` : '✓ '}{a.review_note}</div>}
                   </td>
                   {isCreator && (
                     <td className="act-col">
                       {task.requires_approval && a.done_at && a.review_status !== 'approved' && <>
                         <button className="btn btn-xs btn-primary" onClick={() => review([a.user_id], true)}>✓ Đạt</button>
-                        <button className="btn btn-xs btn-danger-ghost" onClick={() => review([a.user_id], false)}>↩ Trả lại</button>
+                        <button className="btn btn-xs btn-danger-ghost" onClick={() => review([a.user_id], false)}>↻ Cần làm lại</button>
                       </>}
-                      {task.requires_approval && a.review_status === 'approved' && <button className="btn btn-xs btn-ghost" title="Trả lại kết quả đã duyệt" onClick={() => review([a.user_id], false)}>↩</button>}
+                      {task.requires_approval && a.review_status === 'approved' && <button className="btn btn-xs btn-ghost" title="Đề nghị làm lại kết quả đã duyệt" onClick={() => review([a.user_id], false)}>↩</button>}
                       {!a.done_at && <button className="btn btn-xs" onClick={() => openExtend([a.user_id])}>Gia hạn</button>}
                       {a.extended_deadline && !a.done_at && (
                         <button className="btn btn-xs btn-ghost" onClick={() => rpc('extend_deadline', { p_task: task.id, p_users: [a.user_id], p_deadline: null }, 'Đã bỏ gia hạn')}>Bỏ</button>

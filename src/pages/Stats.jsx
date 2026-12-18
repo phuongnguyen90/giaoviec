@@ -54,7 +54,7 @@ export default function Stats() {
   }, [tasks, byId, from, to, dept])
 
   const people = profiles
-    .filter((p) => p.active && (!dept || p.department === dept))
+    .filter((p) => p.active && !p.is_service && (!dept || p.department === dept))
     .map((p) => ({ p, s: data.perPerson[p.id] || blank() }))
     .sort((a, b) => {
       if (sortKey === 'name') return (a.p.full_name || '').localeCompare(b.p.full_name || '', 'vi')

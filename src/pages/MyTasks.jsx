@@ -35,7 +35,7 @@ export default function MyTasks() {
   const done = base.filter((x) => x.st === 'done' || x.st === 'late_done')
     .sort((a, b) => new Date(b.t.created_at) - new Date(a.t.created_at))
   const groups = [
-    { key: 'returned', label: 'Bị trả lại – cần làm lại', items: by('returned') },
+    { key: 'returned', label: 'Cần làm lại', items: by('returned') },
     { key: 'overdue', label: 'Quá hạn', items: by('overdue') },
     { key: 'soon', label: 'Sắp đến hạn (≤ 3 ngày)', items: by('soon') },
     { key: 'ok', label: 'Đang thực hiện', items: by('ok') },
@@ -65,7 +65,7 @@ export default function MyTasks() {
         <div className="alerts">
           {tab === 'mine' && returnedMine.map(({ t }) => {
             const a = t.task_assignees.find((x) => x.user_id === me.id)
-            return <button key={t.id} className="alert alert-err pulse" onClick={() => setOpenId(t.id)}>↩ Kết quả bị trả lại: <b>{t.title}</b>{a?.review_note && <> — “{a.review_note}”</>}</button>
+            return <button key={t.id} className="alert alert-warn" onClick={() => setOpenId(t.id)}>↻ Cần làm lại: <b>{t.title}</b>{a?.review_note && <> — “{a.review_note}”</>}</button>
           })}
           {toApprove > 0 && <button className="alert alert-warn" onClick={() => nav('/duyet-ket-qua')}>🔍 <b>{toApprove}</b> kết quả chờ bạn duyệt</button>}
           {extToReview > 0 && <button className="alert alert-warn" style={{ cursor: 'pointer' }} onClick={() => setTab('created')}>⏱ <b>{extToReview}</b> yêu cầu gia hạn chờ bạn duyệt — mở việc để duyệt</button>}

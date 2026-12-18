@@ -165,7 +165,7 @@ export default function TaskForm() {
           <ToggleCard on={requiresEvidence} attn={!touched.ev} onChange={setEv} icon="📎" title="Bắt buộc minh chứng"
             desc={requiresEvidence ? 'Người thực hiện phải tải tệp; tải lên là tự đánh dấu xong' : 'Người thực hiện tự đánh dấu xong'} />
           <ToggleCard on={requiresApproval} attn={!touched.ap} onChange={setAp} icon="🔍" title="Cần duyệt kết quả" tone="gold"
-            desc={requiresApproval ? 'Việc quan trọng: bạn duyệt Đạt hoặc Trả lại để làm lại' : 'Nộp minh chứng là hoàn thành, không cần duyệt'} />
+            desc={requiresApproval ? 'Việc quan trọng: bạn duyệt Đạt hoặc đề nghị làm lại' : 'Nộp minh chứng là hoàn thành, không cần duyệt'} />
         </div>
       </section>
 

@@ -33,8 +33,8 @@ export default function MyAction({ task, compact }) {
     <div className="my-action">
       <input ref={inputRef} type="file" multiple hidden onChange={pick} />
       {returned && (
-        <div className="alert alert-err" style={{ marginBottom: 8 }}>
-          ↩ Kết quả bị người giao trả lại{mine.return_count > 1 ? ` (lần ${mine.return_count})` : ''}: <b>{mine.review_note}</b>. Sửa lại, tải minh chứng mới rồi nộp lại.
+        <div className="alert alert-warn" style={{ marginBottom: 8 }}>
+          ↻ Người giao đề nghị bổ sung, làm lại{mine.return_count > 1 ? ` (lần ${mine.return_count})` : ''}: <b>{mine.review_note}</b>. Sửa lại, tải minh chứng mới rồi nộp lại.
         </div>
       )}
       <div className="my-action-row">
