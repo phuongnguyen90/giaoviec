@@ -197,3 +197,22 @@ export function issuableUnits(me) {
   if (me.is_admin || me.is_youth_secretary) u.push('LCĐ')
   return u
 }
+
+// Lịch họp mới: cuộc họp sắp diễn ra có mình tham dự mà mình chưa mở xem (lưu trên máy)
+const seenKey = (uid) => `seenMeetings:${uid}`
+export function seenMeetings(uid) {
+  try { return new Set(JSON.parse(localStorage.getItem(seenKey(uid)) || '[]')) } catch { return new Set() }
+}
+export function markMeetingsSeen(uid, ids) {
+  try {
+    const s = seenMeetings(uid); ids.forEach((i) => s.add(i))
+    localStorage.setItem(seenKey(uid), JSON.stringify([...s].slice(-500)))
+    window.dispatchEvent(new Event('meetings-seen'))
+  } catch { /* bỏ qua */ }
+}
+export function newMeetings(minutes, me) {
+  const seen = seenMeetings(me.id)
+  const now = Date.now()
+  return minutes.filter((m) => new Date(m.meeting_at).getTime() > now - 3600e3 && m.status !== 'final' && !seen.has(m.id)
+    && (m.attendees?.includes(me.id) || m.secretary_id === me.id || m.chair_id === me.id) && m.created_by !== me.id)
+}

@@ -1,9 +1,9 @@
-import { useRef } from 'react'
+import { useEffect, useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { MINUTE_SCOPES, MINUTE_STATUS } from '../lib/constants'
-import { displayName, safeFileName } from '../lib/utils'
+import { displayName, safeFileName, markMeetingsSeen } from '../lib/utils'
 import { minuteDocument, minuteDocx, cleanTitle } from '../lib/minuteDoc'
 
 export default function MinuteView() {
@@ -12,6 +12,7 @@ export default function MinuteView() {
   const nav = useNavigate()
   const frame = useRef()
   const m = minutes.find((x) => x.id === id)
+  useEffect(() => { if (m) markMeetingsSeen(me.id, [m.id]) }, [m?.id]) // eslint-disable-line
   if (!m) return <div className="empty">Không tìm thấy biên bản.</div>
   const isChair = m.chair_id === me.id || me.is_admin
   const isSec = m.secretary_id === me.id

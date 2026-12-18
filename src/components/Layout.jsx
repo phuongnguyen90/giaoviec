@@ -1,12 +1,14 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../lib/store'
-import { canAssign, canReviewLeave, displayName, isAcademic, roleBadges, assigneeStatus, personStatus } from '../lib/utils'
+import { canAssign, canReviewLeave, displayName, isAcademic, roleBadges, assigneeStatus, personStatus, newMeetings } from '../lib/utils'
 import Icon from './Icons'
 
 export default function Layout() {
   const { me, byId, signOut, toast, loading, tasks, leaves, extensions, minutes, docUnread, confBadge } = useApp()
   const [open, setOpen] = useState(false)
+  const [, setTick] = useState(0)
+  useEffect(() => { const f = () => setTick((x) => x + 1); window.addEventListener('meetings-seen', f); return () => window.removeEventListener('meetings-seen', f) }, [])
   const manager = canAssign(me)
 
   const myPending = tasks.filter((t) => t.task_assignees?.some((a) => a.user_id === me.id && !a.done_at))
@@ -19,7 +21,7 @@ export default function Layout() {
   const approveBadge = tasks.filter((t) => t.requires_approval && (t.created_by === me.id || me.is_admin))
     .reduce((n, t) => n + t.task_assignees.filter((a) => a.done_at && a.review_status === 'pending').length, 0)
   const minuteBadge = minutes.filter((m) => (m.secretary_id === me.id && m.status !== 'final' && new Date(m.meeting_at) <= new Date())
-    || (m.chair_id === me.id && m.status === 'draft')).length
+    || (m.chair_id === me.id && m.status === 'draft')).length + (me.is_external ? 0 : newMeetings(minutes, me).length)
 
   const groups = [
     { sec: 'Công việc', items: [
