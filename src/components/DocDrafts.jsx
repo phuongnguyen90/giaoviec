@@ -4,7 +4,7 @@ import { attachToTasks } from '../lib/taskfiles'
 import { useApp } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { QUICK_GROUPS } from '../lib/constants'
-import { DOC_TYPES, extractPdfMeta, extractPdfRows, sha256 } from '../lib/pdfmeta'
+import { DOC_TYPES, extractDocxMeta, extractPdfMeta, extractPdfRows, sha256 } from '../lib/pdfmeta'
 import { parseExamFile } from '../lib/exam'
 import { displayName, fmtSize, roleName, toLocalInput, userRoles, issuableUnits, ISSUING_UNITS } from '../lib/utils'
 
@@ -35,7 +35,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
       const isSheet = /\.(xlsx|xls|csv)$/i.test(f.name)
       const examHint = isSheet || /coi[\s_-]*thi|l[iị]ch[\s_-]*thi/i.test(f.name)
       const [meta, hash] = await Promise.all([
-        isPdf ? extractPdfMeta(f) : Promise.resolve({ summary: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), scanned: !isSheet }),
+        isPdf ? extractPdfMeta(f) : /\.docx$/i.test(f.name) ? extractDocxMeta(f) : Promise.resolve({ summary: f.name.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' '), scanned: !isSheet }),
         sha256(f),
       ])
       const dup = (await supabase.from('documents').select('id, file_path').eq('file_hash', hash).limit(1)).data?.[0] || null
@@ -44,7 +44,9 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
       if (examLike) {
         try { slots = await parseExamFile(f, activeProfiles, isPdf ? await extractPdfRows(f) : null) } catch { slots = [] }
       }
-      setItems((s) => ({ ...s, [d.key]: base({ ...meta, doc_type: meta.doc_type || (examLike ? 'Thông báo' : ''), hash, dup, slots,
+      const dl = meta.deadline
+      const auto = dl ? { deadline_hint: dl.quote, due_date: dl.date, deadline: `${dl.date}T${dl.time || '17:00'}` } : {}
+      setItems((s) => ({ ...s, [d.key]: base({ ...meta, ...auto, doc_type: meta.doc_type || (examLike ? 'Thông báo' : ''), hash, dup, slots,
         mode: examLike && slots.length ? 'exam' : 'notify', summary: meta.summary }) }))
     })
   }, [drafts]) // eslint-disable-line
@@ -183,6 +185,9 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
             <input className="input input-sm" style={{ marginTop: 6 }} placeholder={it.mode === 'task' ? 'Trích yếu — cũng là tên công việc' : 'Trích yếu (về việc…)'} value={it.summary} onChange={(e) => upd(d.key, { summary: e.target.value })} />
             {d.link && <input className="input input-sm no-cap" style={{ marginTop: 6 }} placeholder="Dán đường liên kết tới văn bản" value={it.external_url} onChange={(e) => upd(d.key, { external_url: e.target.value })} />}
 
+            {it.mode !== 'exam' && (it.deadline_hint
+              ? <div className="dl-found">⏰ Đã lấy hạn từ văn bản: <i>“{it.deadline_hint}”</i> → điền sẵn <b>{it.mode === 'task' ? 'Hạn chót' : 'Hạn xử lý'}</b> bên dưới, kiểm tra lại nếu cần</div>
+              : <div className="dl-none">Không thấy hạn trong văn bản — tự chọn hạn nếu có</div>)}
             {it.mode !== 'exam' && (
               <div className="row-gap" style={{ marginTop: 6 }}>
                 <span className="small muted">{it.mode === 'task' ? 'Giao cho:' : 'Gửi tới:'}</span>
@@ -206,13 +211,13 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
                   <span className="tc-box">{it.require_ack ? '✓' : ''}</span>
                   <span><b>Yêu cầu xác nhận đã đọc</b><span className="ack-sub">{it.require_ack ? 'Có — người nhận phải bấm "Xác nhận đã đọc"' : 'Không — mở xem là được tính đã đọc'}</span></span>
                 </button>
-                <label className="inline small">Hạn xử lý <input className="input input-sm" type="date" value={it.due_date} onChange={(e) => upd(d.key, { due_date: e.target.value })} /></label>
+                <label className="inline small">Hạn xử lý <input className={`input input-sm ${it.deadline_hint && !it.dl_touched ? 'dl-auto' : ''}`} type="date" value={it.due_date} onChange={(e) => upd(d.key, { due_date: e.target.value, dl_touched: true })} /></label>
               </div>
             )}
 
             {it.mode === 'task' && (
               <div className="row-gap draft-task">
-                <label className="inline small">Hạn chót <input className="input input-sm" type="datetime-local" value={it.deadline} onChange={(e) => upd(d.key, { deadline: e.target.value })} /></label>
+                <label className="inline small">Hạn chót <input className={`input input-sm ${it.deadline_hint && !it.dl_touched ? 'dl-auto' : ''}`} type="datetime-local" value={it.deadline} onChange={(e) => upd(d.key, { deadline: e.target.value, dl_touched: true })} /></label>
                 <label className="check small"><input type="checkbox" checked={it.requires_evidence} onChange={(e) => upd(d.key, { requires_evidence: e.target.checked })} /> Bắt buộc minh chứng</label>
                 <select className="input input-sm" style={{ width: 'auto' }} value={it.report_mode} onChange={(e) => upd(d.key, { report_mode: e.target.value })}>
                   <option value="all">Email khi tất cả xong</option><option value="each">Email mỗi người xong</option><option value="none">Không email</option>

@@ -70,7 +70,8 @@ export function parseMeta(lines, fileName = '') {
     const parts = tail ? [tail] : []
     for (let i = typeIdx + 1; i < Math.min(lines.length, typeIdx + 4); i++) {
       const l = lines[i]
-      if (/^(Căn cứ|Kính gửi|HIỆU TRƯỞNG|GIÁM ĐỐC|TRƯỞNG|Thực hiện|Theo)/i.test(l) || /^-+$/.test(l)) break
+      if (/^(Căn cứ|Kính gửi|HIỆU TRƯỞNG|GIÁM ĐỐC|TRƯỞNG|Thực hiện|Theo|Đề nghị|Nhằm|Để|Nay|Hiện nay|Trên cơ sở|Ban Chủ nhiệm|Lãnh đạo)/i.test(l) || /^-+$/.test(l)) break
+      if (parts.length && /[.:]$/.test(l)) break
       parts.push(l)
       if (parts.join(' ').length > 160) break
     }
@@ -99,7 +100,47 @@ export function parseMeta(lines, fileName = '') {
   meta.summary = meta.summary.replace(/\s+/g, ' ').slice(0, 400)
   meta.summary = meta.summary.charAt(0).toLocaleUpperCase('vi') + meta.summary.slice(1)
   meta.excerpt = text.slice(0, 2500)
+  meta.deadline = parseDeadline(text, meta.issued_date)
   return meta
+}
+
+// Tìm hạn xử lý trong nội dung: "trước 17h00 ngày 25/12/2026", "chậm nhất ngày 20 tháng 12 năm 2026",
+// "hạn nộp: 30/12/2026", giấy mời "Thời gian: 14 giờ 00, ngày 22/12/2026". Trả về { date, time, quote } hoặc null.
+const DATE_RE = String.raw`(?:ngày\s*)?(\d{1,2})\s*(?:[/.-]|\s+tháng\s+)\s*(\d{1,2})(?:\s*(?:[/.-]|\s+năm\s+)\s*(\d{4}))?`
+const TIME_RE = String.raw`(\d{1,2})\s*(?:giờ|g|h|:)\s*(\d{2})?(?:\s*phút)?`
+const KEY_RE = String.raw`(?:trước|chậm nhất|hạn chót|hạn cuối|thời hạn|hạn nộp|hạn gửi|hạn hoàn thành|không quá|không muộn hơn|đến hết|kết thúc|thời gian)`
+export function parseDeadline(text, issued = '') {
+  const flat = text.replace(/\s+/g, ' ')
+  const re = new RegExp(`${KEY_RE}\\s*(?:là|vào|:|,|lúc|trong)?[^.;]{0,30}?(?:${TIME_RE}[^.;\\d]{0,12})?${DATE_RE}(?:[^.;\\d]{0,8}?(?:lúc\\s*)?${TIME_RE})?`, 'gi')
+  const out = []
+  for (const m of flat.matchAll(re)) {
+    const [, h1, mi1, dd, mm, yy, h2, mi2] = m
+    const d = +dd, mo = +mm
+    if (d < 1 || d > 31 || mo < 1 || mo > 12) continue
+    const y = yy ? +yy : (issued ? +issued.slice(0, 4) : new Date().getFullYear())
+    const date = `${y}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`
+    if (issued && date < issued) continue
+    const h = h1 ?? h2, mi = h1 != null ? mi1 : mi2
+    const time = h != null && +h <= 23 ? `${String(+h).padStart(2, '0')}:${(mi || '00').padStart(2, '0')}` : ''
+    out.push({ date, time, quote: m[0].trim().slice(0, 90), meeting: /^thời gian/i.test(m[0]) })
+  }
+  if (!out.length) return null
+  return out.find((x) => !x.meeting) || out[0]
+}
+
+// Word (.docx): lấy chữ trong document.xml để điền sẵn giống PDF
+export async function extractDocxMeta(file) {
+  try {
+    const JSZip = (await import('jszip')).default
+    const zip = await JSZip.loadAsync(await file.arrayBuffer())
+    const xml = await zip.file('word/document.xml').async('string')
+    const lines = xml.split(/<\/w:p>/).map((p) => [...p.matchAll(/<w:t[^>]*>([^<]*)<\/w:t>/g)].map((x) => x[1]).join('')
+      .replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/\s+/g, ' ').trim()).filter(Boolean)
+    // phần đầu dạng bảng 2 cột: tách quốc hiệu khỏi tên cơ quan
+    return { ...parseMeta(lines, file.name), scanned: false }
+  } catch {
+    return { ...parseMeta([], file.name), scanned: true }
+  }
 }
 
 export async function extractPdfMeta(file) {
@@ -108,7 +149,7 @@ export async function extractPdfMeta(file) {
     const buf = await file.arrayBuffer()
     const doc = await pdfjs.getDocument({ data: buf }).promise
     const lines = []
-    for (let p = 1; p <= Math.min(doc.numPages, 2); p++) lines.push(...(await pageLines(await doc.getPage(p))))
+    for (let p = 1; p <= Math.min(doc.numPages, 3); p++) lines.push(...(await pageLines(await doc.getPage(p))))
     const meta = parseMeta(lines, file.name)
     meta.pages = doc.numPages
     meta.scanned = lines.join('').length < 40
