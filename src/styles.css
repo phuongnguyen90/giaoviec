@@ -834,3 +834,5 @@ body { background: linear-gradient(170deg, #e9f8f1 0%, #f4fcf9 45%, #eefaf5 100%
 .deploy .sum-input { border-color: var(--kc-line); }
 .deploy .sum-input:focus { border-color: var(--kc); box-shadow: 0 0 0 3px var(--kc-bg); }
 .deploy .drafts-panel .btn-primary { background: var(--kc); border-color: var(--kc); }
+
+.qg-ic { margin-right: 4px; font-size: 13px; }

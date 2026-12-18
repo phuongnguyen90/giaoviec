@@ -42,14 +42,14 @@ export const STATUS = {
 
 // Nhóm gắn thẻ nhanh khi giao việc
 export const QUICK_GROUPS = [
-  { key: 'all', label: 'Toàn khoa', match: () => true },
-  { key: 'PPT', label: 'BM Phương pháp tin', match: (p) => p.department === 'PPT' },
-  { key: 'HTTT', label: 'BM Hệ thống thông tin', match: (p) => p.department === 'HTTT' },
-  { key: 'KHMT', label: 'BM Khoa học máy tính', match: (p) => p.department === 'KHMT' },
-  { key: 'youth', label: 'Liên chi đoàn', match: (p) => p.in_youth_union || p.is_youth_secretary },
-  { key: 'union', label: 'Công đoàn', match: (p) => p.in_trade_union || p.is_union_chair },
-  { key: 'heads', label: 'Các Trưởng bộ môn', match: (p) => p.is_head },
-  { key: 'deans', label: 'Lãnh đạo khoa', match: (p) => p.is_dean },
+  { icon: '🏫', key: 'all', label: 'Toàn khoa', match: () => true },
+  { icon: '📘', key: 'PPT', label: 'BM Phương pháp tin', match: (p) => p.department === 'PPT' },
+  { icon: '🗄️', key: 'HTTT', label: 'BM Hệ thống thông tin', match: (p) => p.department === 'HTTT' },
+  { icon: '💻', key: 'KHMT', label: 'BM Khoa học máy tính', match: (p) => p.department === 'KHMT' },
+  { icon: '🌱', key: 'youth', label: 'Liên chi đoàn', match: (p) => p.in_youth_union || p.is_youth_secretary },
+  { icon: '🤝', key: 'union', label: 'Công đoàn', match: (p) => p.in_trade_union || p.is_union_chair },
+  { icon: '🎓', key: 'heads', label: 'Các Trưởng bộ môn', match: (p) => p.is_head },
+  { icon: '⭐', key: 'deans', label: 'Lãnh đạo khoa', match: (p) => p.is_dean },
 ]
 
 // Nghỉ dạy – dạy bù

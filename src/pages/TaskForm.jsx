@@ -134,7 +134,7 @@ export default function TaskForm({ embedded }) {
               const allIn = ids.length > 0 && ids.every((i) => sel.has(i))
               return (
                 <button type="button" key={g.key} className={`qg ${allIn ? 'on' : ''}`} disabled={!ids.length} onClick={() => toggleGroup(g)}>
-                  {allIn ? '✓ ' : '@'}{g.label} <span className="muted">{ids.length}</span>
+                  {allIn ? '✓ ' : ''}<span className="qg-ic">{g.icon}</span>{g.label} <span className="muted">{ids.length}</span>
                 </button>
               )
             })}

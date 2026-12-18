@@ -224,7 +224,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone, forceMode }) {
                 {QUICK_GROUPS.slice(0, 6).map((g) => {
                   const on = it.audience.includes(g.key)
                   return <button key={g.key} type="button" className={`qg ${on ? 'on' : ''}`} style={{ padding: '2px 9px' }}
-                    onClick={() => upd(d.key, { audience: on ? it.audience.filter((x) => x !== g.key) : [...it.audience.filter((x) => g.key === 'all' ? false : x !== 'all'), g.key] })}>{g.label}</button>
+                    onClick={() => upd(d.key, { audience: on ? it.audience.filter((x) => x !== g.key) : [...it.audience.filter((x) => g.key === 'all' ? false : x !== 'all'), g.key] })}><span className="qg-ic">{g.icon}</span>{g.label}</button>
                 })}
                 <select className="input input-sm" style={{ width: 170 }} value="" onChange={(e) => e.target.value && upd(d.key, { people: [...new Set([...it.people, e.target.value])] })}>
                   <option value="">+ Thêm người…</option>

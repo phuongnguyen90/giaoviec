@@ -91,7 +91,7 @@ export default function MinuteEditor() {
           {QUICK_GROUPS.slice(0, 6).map((g) => {
             const ids = activeProfiles.filter(g.match).map((p) => p.id)
             const on = ids.length && ids.every((x) => sel.has(x))
-            return <button type="button" key={g.key} className={`qg ${on ? 'on' : ''}`} onClick={() => addGroup(g)}>{on ? '✓ ' : '+ '}{g.label}</button>
+            return <button type="button" key={g.key} className={`qg ${on ? 'on' : ''}`} onClick={() => addGroup(g)}>{on ? '✓ ' : ''}<span className="qg-ic">{g.icon}</span>{g.label}</button>
           })}
         </div>
         <div className="chips">
