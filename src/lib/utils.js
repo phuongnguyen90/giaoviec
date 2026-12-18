@@ -52,14 +52,25 @@ export function assigneeStatus(deadline, doneAt, now = Date.now()) {
   return 'ok'
 }
 
-// Trạng thái chung của cả việc
+// Hạn hiệu lực của một người (có thể đã được gia hạn riêng)
+export function effDeadline(task, a) {
+  return a?.extended_deadline || task.deadline
+}
+
+// Trạng thái của một người thực hiện theo hạn hiệu lực
+export function personStatus(task, a, now = Date.now()) {
+  return assigneeStatus(effDeadline(task, a), a?.done_at, now)
+}
+
+// Trạng thái chung của cả việc: xét từng người theo hạn riêng
 export function taskStatus(task, now = Date.now()) {
   const list = task.task_assignees || []
-  const pending = list.filter((a) => !a.done_at)
-  if (list.length && pending.length === 0) {
-    return list.some((a) => assigneeStatus(task.deadline, a.done_at) === 'late_done') ? 'late_done' : 'done'
-  }
-  return assigneeStatus(task.deadline, null, now)
+  if (!list.length) return assigneeStatus(task.deadline, null, now)
+  const sts = list.map((a) => personStatus(task, a, now))
+  if (sts.every((x) => x === 'done' || x === 'late_done')) return sts.includes('late_done') ? 'late_done' : 'done'
+  if (sts.includes('overdue')) return 'overdue'
+  if (sts.includes('soon')) return 'soon'
+  return 'ok'
 }
 
 export function progress(task) {
@@ -130,4 +141,26 @@ export function downloadCSV(filename, rows) {
   a.download = filename
   a.click()
   setTimeout(() => URL.revokeObjectURL(a.href), 1000)
+}
+
+// Người duyệt đơn nghỉ: Lãnh đạo khoa, Quản trị, hoặc Trưởng BM cùng bộ môn (đơn của Trưởng BM do Lãnh đạo khoa duyệt)
+export function canReviewLeave(me, l, byId) {
+  if (!me || l.user_id === me.id) return false
+  if (me.is_dean || me.is_admin) return true
+  return Boolean(me.is_head && me.department === l.department && !byId[l.user_id]?.is_head)
+}
+
+export function isAcademic(me) {
+  return Boolean(me?.is_academic_affairs || me?.is_admin)
+}
+
+export function fmtDay(v) {
+  if (!v) return ''
+  const d = new Date(String(v).length <= 10 ? v + 'T00:00:00' : v)
+  return d.toLocaleDateString('vi-VN', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric' })
+}
+
+export function monthKey(v) {
+  const d = new Date(v)
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }

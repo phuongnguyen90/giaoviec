@@ -1,80 +1,86 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../lib/store'
-import { AssigneeChips, Empty, Progress, StatusBadge } from '../components/ui'
-import MyAction from '../components/MyAction'
+import { Empty } from '../components/ui'
+import { TaskGroups } from '../components/TaskList'
 import TaskDetail from '../components/TaskDetail'
-import {
-  assigneeStatus, canAssign, displayName, fmtDateTime, progress, relativeDeadline, roleName, taskStatus,
-} from '../lib/utils'
+import Icon from '../components/Icons'
+import { ROLES } from '../lib/constants'
+import { assigneeStatus, canAssign, normalize, taskStatus, personStatus } from '../lib/utils'
+import { exportTasks } from '../lib/exporters'
 
 export default function MyTasks() {
-  const { me, tasks, byId } = useApp()
-  const [tab, setTab] = useState('todo')
+  const { me, tasks, byId, extensions } = useApp()
+  const [tab, setTab] = useState('mine')
+  const [q, setQ] = useState('')
+  const [role, setRole] = useState('')
   const [openId, setOpenId] = useState(null)
   const manager = canAssign(me)
 
-  const mine = useMemo(() => tasks.filter((t) => t.task_assignees?.some((a) => a.user_id === me.id)), [tasks, me.id])
-  const myRow = (t) => t.task_assignees.find((a) => a.user_id === me.id)
-  const todo = mine.filter((t) => !myRow(t).done_at)
-  const done = mine.filter((t) => myRow(t).done_at).sort((a, b) => new Date(myRow(b).done_at) - new Date(myRow(a).done_at))
-  const created = tasks.filter((t) => t.created_by === me.id)
+  const base = useMemo(() => {
+    const list = tab === 'mine'
+      ? tasks.filter((t) => t.task_assignees.some((a) => a.user_id === me.id))
+      : tasks.filter((t) => t.created_by === me.id)
+    const nq = normalize(q)
+    return list
+      .filter((t) => !role || t.assigned_as === role)
+      .filter((t) => !nq || normalize(t.title + ' ' + t.description).includes(nq))
+      .map((t) => {
+        const mine = t.task_assignees.find((a) => a.user_id === me.id)
+        return { t, st: tab === 'mine' ? personStatus(t, mine) : taskStatus(t) }
+      })
+  }, [tasks, me.id, tab, q, role])
 
-  const overdue = todo.filter((t) => assigneeStatus(t.deadline, null) === 'overdue').length
-  const soon = todo.filter((t) => assigneeStatus(t.deadline, null) === 'soon').length
-  const createdOverdue = created.filter((t) => taskStatus(t) === 'overdue').length
-
-  const list = tab === 'todo' ? todo : tab === 'done' ? done : created
+  const by = (k) => base.filter((x) => x.st === k)
+  const done = base.filter((x) => x.st === 'done' || x.st === 'late_done')
+    .sort((a, b) => new Date(b.t.deadline) - new Date(a.t.deadline))
+  const groups = [
+    { key: 'overdue', label: 'Quá hạn', items: by('overdue') },
+    { key: 'soon', label: 'Sắp đến hạn (≤ 3 ngày)', items: by('soon') },
+    { key: 'ok', label: 'Đang thực hiện', items: by('ok') },
+    { key: 'done', label: 'Đã hoàn thành', items: done, collapsed: true },
+  ]
+  const overdue = groups[0].items.length
+  const soon = groups[1].items.length
   const openTask = tasks.find((t) => t.id === openId)
+  const myTaskIds = new Set(tasks.filter((t) => t.created_by === me.id).map((t) => t.id))
+  const extToReview = extensions.filter((x) => x.status === 'pending' && myTaskIds.has(x.task_id)).length
 
   return (
     <div>
-      <h2 className="page-title">Việc của tôi</h2>
-      {(overdue > 0 || soon > 0) && (
-        <div className="alerts">
-          {overdue > 0 && <div className="alert alert-err">Bạn có <b>{overdue}</b> việc đã quá hạn chưa hoàn thành.</div>}
-          {soon > 0 && <div className="alert alert-warn">Bạn có <b>{soon}</b> việc sắp đến hạn trong 3 ngày tới.</div>}
-        </div>
-      )}
-      <div className="tabs">
-        <button className={tab === 'todo' ? 'on' : ''} onClick={() => setTab('todo')}>Cần làm <span className="count">{todo.length}</span></button>
-        <button className={tab === 'done' ? 'on' : ''} onClick={() => setTab('done')}>Đã xong <span className="count">{done.length}</span></button>
-        {manager && (
-          <button className={tab === 'created' ? 'on' : ''} onClick={() => setTab('created')}>
-            Tôi đã giao <span className={`count ${createdOverdue ? 'count-red' : ''}`}>{created.length}</span>
-          </button>
-        )}
+      <div className="page-head">
+        <h2 className="page-title">Việc của tôi</h2>
+        <span className="spacer" />
+        <button className="btn btn-sm" onClick={() => exportTasks(base.map((x) => x.t), byId, tab === 'mine' ? 'viec-cua-toi' : 'viec-toi-da-giao')}>
+          <Icon name="download" size={15} /> Xuất Excel
+        </button>
       </div>
 
-      {list.length === 0 ? (
-        <Empty>{tab === 'todo' ? 'Không có việc nào cần làm. 🎉' : tab === 'done' ? 'Chưa có việc đã hoàn thành.' : 'Bạn chưa giao việc nào.'}</Empty>
-      ) : (
-        <div className="cards">
-          {list.map((t) => {
-            const row = myRow(t)
-            const st = tab === 'created' ? taskStatus(t) : assigneeStatus(t.deadline, row?.done_at)
-            const pr = progress(t)
-            return (
-              <article key={t.id} className={`card card-${st}`}>
-                <div className="card-head">
-                  <button className="card-title link" onClick={() => setOpenId(t.id)}>{t.title}</button>
-                  <StatusBadge status={st} />
-                </div>
-                <div className="card-meta">
-                  <span>Hạn: <b>{fmtDateTime(t.deadline)}</b>{!row?.done_at && tab !== 'created' && <span className="muted"> · {relativeDeadline(t.deadline)}</span>}</span>
-                  <span className="muted">Giao bởi {displayName(byId[t.created_by])} ({roleName(t.assigned_as)})</span>
-                  {t.requires_evidence && <span className="tag">Cần minh chứng</span>}
-                </div>
-                {t.description && <p className="card-desc">{t.description}</p>}
-                <div className="card-people">
-                  <Progress done={pr.done} total={pr.total} />
-                  <AssigneeChips task={t} byId={byId} max={12} meId={me.id} />
-                </div>
-                {tab !== 'created' && <MyAction task={t} compact />}
-              </article>
-            )
-          })}
+      {(overdue > 0 || soon > 0 || extToReview > 0) && (
+        <div className="alerts">
+          {extToReview > 0 && <button className="alert alert-warn" style={{ cursor: 'pointer' }} onClick={() => setTab('created')}>⏱ <b>{extToReview}</b> yêu cầu gia hạn chờ bạn duyệt — mở việc để duyệt</button>}
+          {overdue > 0 && <div className="alert alert-err pulse">⚠ {tab === 'mine' ? 'Bạn có' : 'Có'} <b>{overdue}</b> việc quá hạn chưa hoàn thành</div>}
+          {soon > 0 && <div className="alert alert-warn">⏳ <b>{soon}</b> việc sắp đến hạn trong 3 ngày tới</div>}
         </div>
       )}
+
+      <div className="toolbar">
+        {manager && (
+          <div className="seg-sm">
+            <button className={tab === 'mine' ? 'on' : ''} onClick={() => setTab('mine')}>Được giao</button>
+            <button className={tab === 'created' ? 'on' : ''} onClick={() => setTab('created')}>Tôi đã giao</button>
+          </div>
+        )}
+        <input className="input search" placeholder="Tìm việc…" value={q} onChange={(e) => setQ(e.target.value)} />
+        <select className="input" value={role} onChange={(e) => setRole(e.target.value)}>
+          <option value="">Mọi nguồn giao</option>
+          {Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
+        </select>
+      </div>
+
+      {base.length === 0
+        ? <Empty>{tab === 'mine' ? 'Chưa có việc nào được giao cho bạn.' : 'Bạn chưa giao việc nào.'}</Empty>
+        : <TaskGroups key={tab} groups={groups} mode={tab === 'mine' ? 'mine' : 'board'} onOpen={setOpenId} />}
+
       {openTask && <TaskDetail task={openTask} onClose={() => setOpenId(null)} />}
     </div>
   )

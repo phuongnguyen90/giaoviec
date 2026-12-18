@@ -1,37 +1,54 @@
 import { NavLink, Outlet } from 'react-router-dom'
-import { useApp } from '../lib/store'
-import { canAssign, displayName, roleBadges } from '../lib/utils'
 import { useState } from 'react'
+import { useApp } from '../lib/store'
+import { canAssign, canReviewLeave, displayName, isAcademic, roleBadges, assigneeStatus, personStatus } from '../lib/utils'
+import Icon from './Icons'
 
 export default function Layout() {
-  const { me, signOut, toast, loading, tasks } = useApp()
+  const { me, byId, signOut, toast, loading, tasks, leaves, extensions } = useApp()
   const [open, setOpen] = useState(false)
   const manager = canAssign(me)
 
-  // Số việc của tôi cần chú ý (chưa xong)
-  const pending = tasks.filter((t) => t.task_assignees?.some((a) => a.user_id === me.id && !a.done_at)).length
+  const myPending = tasks.filter((t) => t.task_assignees?.some((a) => a.user_id === me.id && !a.done_at))
+  const myOverdue = myPending.filter((t) => personStatus(t, t.task_assignees.find((a) => a.user_id === me.id)) === 'overdue').length
+  const myTaskIds = new Set(tasks.filter((t) => t.created_by === me.id).map((t) => t.id))
+  const extToReview = extensions.filter((x) => x.status === 'pending' && myTaskIds.has(x.task_id)).length
+  const toReview = leaves.filter((l) => l.status === 'pending' && canReviewLeave(me, l, byId)).length
+  const toNote = isAcademic(me) ? leaves.filter((l) => l.status === 'approved' && !l.academic_seen_at).length : 0
+  const leaveBadge = toReview + toNote
 
-  const links = [
-    { to: '/', label: 'Việc của tôi', badge: pending || null, end: true },
-    manager && { to: '/bang-viec', label: 'Bảng việc toàn khoa' },
-    manager && { to: '/giao-viec', label: '+ Giao việc mới' },
-    manager && { to: '/thong-ke', label: 'Thống kê' },
-    me.is_admin && { to: '/quan-tri', label: 'Quản trị người dùng' },
-    { to: '/ho-so', label: 'Hồ sơ cá nhân' },
-  ].filter(Boolean)
+  const groups = [
+    { sec: 'Công việc', items: [
+      { to: '/', label: 'Việc của tôi', icon: 'tasks', badge: (myPending.length + extToReview) || null, hot: myOverdue > 0 || extToReview > 0, end: true },
+      manager && { to: '/bang-viec', label: 'Bảng việc toàn khoa', icon: 'board' },
+      manager && { to: '/giao-viec', label: 'Giao việc mới', icon: 'plus' },
+    ] },
+    { sec: 'Giảng dạy & họp', items: [
+      { to: '/nghi-day', label: 'Nghỉ dạy – Dạy bù', icon: 'leave', badge: leaveBadge || null, hot: leaveBadge > 0 },
+      { to: '/bien-ban', label: 'Biên bản', icon: 'minutes' },
+    ] },
+    { sec: 'Quản lý', items: [
+      manager && { to: '/thong-ke', label: 'Thống kê', icon: 'stats' },
+      me.is_admin && { to: '/quan-tri', label: 'Người dùng', icon: 'users' },
+      { to: '/ho-so', label: 'Hồ sơ cá nhân', icon: 'user' },
+    ] },
+  ]
 
   return (
     <div className="shell">
       <header className="topbar">
         <button className="icon-btn menu-btn" onClick={() => setOpen(!open)} aria-label="Menu">☰</button>
         <div className="brand">
-          <img src="/favicon.svg" alt="" width="26" height="26" />
+          <img src="/favicon.svg" alt="" width="34" height="34" />
           <div>
             <div className="brand-title">Giao việc Khoa CNTT</div>
             <div className="brand-sub">Trường Đại học Phạm Văn Đồng</div>
           </div>
         </div>
-        {loading && <span className="spinner" aria-label="Đang tải" />}
+        <div className="topbar-right">
+          {loading && <span className="spinner" aria-label="Đang tải" />}
+          {myOverdue > 0 && <NavLink to="/" className="badge st-overdue" style={{ textDecoration: 'none' }}>{myOverdue}<span className="tb-long"> việc</span> quá hạn</NavLink>}
+        </div>
       </header>
       <aside className={`sidebar ${open ? 'open' : ''}`} onClick={() => setOpen(false)}>
         <div className="me-card">
@@ -42,14 +59,24 @@ export default function Layout() {
           </div>
         </div>
         <nav>
-          {links.map((l) => (
-            <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-              <span>{l.label}</span>
-              {l.badge && <span className="nav-badge">{l.badge}</span>}
-            </NavLink>
-          ))}
+          {groups.map((g) => {
+            const items = g.items.filter(Boolean)
+            if (!items.length) return null
+            return (
+              <div key={g.sec}>
+                <div className="nav-sec">{g.sec}</div>
+                {items.map((l) => (
+                  <NavLink key={l.to} to={l.to} end={l.end} className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                    <Icon name={l.icon} />
+                    <span>{l.label}</span>
+                    {l.badge && <span className={`nav-badge ${l.hot ? 'pulse' : 'amber'}`}>{l.badge}</span>}
+                  </NavLink>
+                ))}
+              </div>
+            )
+          })}
         </nav>
-        <button className="btn btn-ghost signout" onClick={signOut}>Đăng xuất</button>
+        <button className="btn btn-ghost signout" onClick={signOut}><Icon name="logout" size={16} /> Đăng xuất</button>
       </aside>
       <main className="content">
         <Outlet />

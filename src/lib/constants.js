@@ -31,8 +31,8 @@ export const ROLE_FLAG = {
 export const SOON_DAYS = 3
 
 export const STATUS = {
-  done: { label: 'Đã xong', cls: 'st-done' },
-  late_done: { label: 'Xong trễ hạn', cls: 'st-late' },
+  done: { label: 'Hoàn thành', cls: 'st-done' },
+  late_done: { label: 'Hoàn thành trễ hạn', cls: 'st-late' },
   overdue: { label: 'Quá hạn', cls: 'st-overdue' },
   soon: { label: 'Sắp đến hạn', cls: 'st-soon' },
   ok: { label: 'Đang thực hiện', cls: 'st-ok' },
@@ -49,3 +49,29 @@ export const QUICK_GROUPS = [
   { key: 'heads', label: 'Các Trưởng bộ môn', match: (p) => p.is_head },
   { key: 'deans', label: 'Lãnh đạo khoa', match: (p) => p.is_dean },
 ]
+
+// Nghỉ dạy – dạy bù
+export const LEAVE_STATUS = {
+  pending: { label: 'Chờ duyệt', cls: 'st-soon' },
+  approved: { label: 'Đã duyệt', cls: 'st-done' },
+  rejected: { label: 'Không duyệt', cls: 'st-overdue' },
+  cancelled: { label: 'Đã hủy', cls: 'st-muted' },
+}
+export const MAKEUP_STATUS = {
+  unscheduled: { label: 'Chưa xếp lịch bù', cls: 'st-overdue' },
+  scheduled: { label: 'Đã có lịch bù', cls: 'st-ok' },
+  done: { label: 'Đã dạy bù', cls: 'st-done' },
+  not_required: { label: 'Không cần bù', cls: 'st-muted' },
+}
+
+// Biên bản họp
+export const MINUTE_SCOPES = {
+  khoa: 'Khoa',
+  PPT: 'BM Phương pháp tin',
+  HTTT: 'BM Hệ thống thông tin',
+  KHMT: 'BM Khoa học máy tính',
+  union: 'Công đoàn',
+  youth: 'Liên chi đoàn',
+  other: 'Khác',
+}
+export const MEETING_TYPES = ['Họp định kỳ', 'Họp đột xuất', 'Sinh hoạt chuyên môn', 'Hội nghị', 'Xét duyệt / Nghiệm thu', 'Khác']

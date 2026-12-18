@@ -10,6 +10,9 @@ export function AppProvider({ children }) {
   const [me, setMe] = useState(null)
   const [profiles, setProfiles] = useState([])
   const [tasks, setTasks] = useState([])
+  const [leaves, setLeaves] = useState([])
+  const [minutes, setMinutes] = useState([])
+  const [extensions, setExtensions] = useState([])
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState(null)
 
@@ -27,7 +30,7 @@ export function AppProvider({ children }) {
 
   const loadAll = useCallback(async () => {
     if (!session) {
-      setMe(null); setProfiles([]); setTasks([])
+      setMe(null); setProfiles([]); setTasks([]); setLeaves([]); setMinutes([]); setExtensions([])
       return
     }
     setLoading(true)
@@ -35,10 +38,16 @@ export function AppProvider({ children }) {
     const { data: mine } = await supabase.from('profiles').select('*').eq('id', uid).maybeSingle()
     setMe(mine || { id: uid, email: session.user.email, full_name: '', active: false })
     if (mine?.active) {
-      const [p, t] = await Promise.all([
+      const [p, t, l, m, x] = await Promise.all([
         supabase.from('profiles').select('*').order('full_name'),
         supabase.from('tasks').select('*, task_assignees(*), evidences(*)').order('deadline', { ascending: true }),
+        supabase.from('leave_requests').select('*').order('leave_date', { ascending: false }),
+        supabase.from('minutes').select('*').order('meeting_at', { ascending: false }),
+        supabase.from('extension_requests').select('*').order('created_at', { ascending: false }),
       ])
+      setExtensions(x.data || [])
+      setLeaves(l.data || [])
+      setMinutes(m.data || [])
       if (p.error) notify(p.error.message, 'err')
       if (t.error) notify(t.error.message, 'err')
       setProfiles(p.data || [])
@@ -121,7 +130,7 @@ export function AppProvider({ children }) {
   }, [loadAll, notify])
 
   const value = {
-    session, me, profiles, activeProfiles, byId, tasks, loading, toast,
+    session, me, profiles, activeProfiles, byId, tasks, leaves, minutes, extensions, loading, toast,
     reload: loadAll, notify, setDone, saveNote, uploadEvidence, deleteEvidence, openEvidence, deleteTask,
     signOut: () => supabase.auth.signOut(),
   }

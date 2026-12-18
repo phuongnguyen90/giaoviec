@@ -1,5 +1,5 @@
 import { STATUS } from '../lib/constants'
-import { shortName, displayName, assigneeStatus } from '../lib/utils'
+import { shortName, displayName, assigneeStatus, personStatus } from '../lib/utils'
 
 export function StatusBadge({ status }) {
   const s = STATUS[status] || STATUS.ok
@@ -24,7 +24,7 @@ export function AssigneeChips({ task, byId, max = 99, meId }) {
     <div className="chips">
       {shown.map((a) => {
         const p = byId[a.user_id]
-        const st = assigneeStatus(task.deadline, a.done_at)
+        const st = personStatus(task, a)
         return (
           <span key={a.user_id}
             className={`chip ${a.done_at ? 'chip-done' : ''} ${st === 'overdue' ? 'chip-overdue' : ''} ${a.user_id === meId ? 'chip-me' : ''}`}

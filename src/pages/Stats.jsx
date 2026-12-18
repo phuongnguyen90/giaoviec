@@ -2,7 +2,8 @@ import { useMemo, useState } from 'react'
 import { useApp } from '../lib/store'
 import { Stat, Empty } from '../components/ui'
 import { DEPARTMENTS, ROLES } from '../lib/constants'
-import { assigneeStatus, deptName, displayName, downloadCSV, fmtDate, taskStatus } from '../lib/utils'
+import { deptName, displayName, taskStatus, personStatus } from '../lib/utils'
+import { exportXlsx, stamp } from '../lib/excel'
 
 const blank = () => ({ total: 0, done: 0, late_done: 0, overdue: 0, soon: 0, ok: 0 })
 const add = (o, st) => { o.total++; o[st]++ }
@@ -40,7 +41,7 @@ export default function Stats() {
         const p = byId[a.user_id]
         if (dept && p?.department !== dept) continue
         counted = true
-        const st = assigneeStatus(t.deadline, a.done_at)
+        const st = personStatus(t, a)
         add(all, st)
         add(perPerson[a.user_id] ||= blank(), st)
         add(perDept[p?.department || 'none'], st)
@@ -61,9 +62,13 @@ export default function Stats() {
     })
 
   const exportCSV = () => {
-    const rows = [['Họ tên', 'Bộ môn', 'Được giao', 'Xong đúng hạn', 'Xong trễ hạn', 'Quá hạn chưa xong', 'Sắp đến hạn', 'Đang thực hiện', 'Tỉ lệ hoàn thành (%)', 'Tỉ lệ đúng hạn (%)']]
-    people.forEach(({ p, s }) => rows.push([displayName(p), deptName(p.department), s.total, s.done, s.late_done, s.overdue, s.soon, s.ok, rate(s), onTime(s)]))
-    downloadCSV(`thong-ke-giao-viec_${fmtDate(new Date()).replace(/\//g, '-')}.csv`, rows)
+    const per = [['Họ tên', 'Bộ môn', 'Được giao', 'Hoàn thành đúng hạn', 'Hoàn thành trễ hạn', 'Quá hạn chưa xong', 'Sắp đến hạn', 'Đang thực hiện', 'Tỉ lệ hoàn thành (%)', 'Tỉ lệ đúng hạn (%)']]
+    people.forEach(({ p, s }) => per.push([displayName(p), deptName(p.department), s.total, s.done, s.late_done, s.overdue, s.soon, s.ok, rate(s), onTime(s)]))
+    const dep = [['Bộ môn', 'Lượt giao', 'Đúng hạn', 'Trễ hạn', 'Quá hạn', 'Sắp hạn', 'Đang làm', 'Tỉ lệ hoàn thành (%)']]
+    Object.entries(data.perDept).filter(([, s]) => s.total).forEach(([k, s]) => dep.push([k === 'none' ? 'Chưa xếp BM' : deptName(k), s.total, s.done, s.late_done, s.overdue, s.soon, s.ok, rate(s)]))
+    const rol = [['Tư cách giao', 'Số việc', 'Lượt giao', 'Đúng hạn', 'Trễ hạn', 'Quá hạn', 'Tỉ lệ hoàn thành (%)']]
+    Object.entries(data.perRole).filter(([, s]) => s.tasks).forEach(([k, s]) => rol.push([ROLES[k], s.tasks, s.total, s.done, s.late_done, s.overdue, rate(s)]))
+    exportXlsx(`thong-ke-giao-viec_${stamp()}`, [{ name: 'Theo giảng viên', rows: per }, { name: 'Theo bộ môn', rows: dep }, { name: 'Theo người giao', rows: rol }])
   }
 
   const a = data.all
@@ -78,7 +83,7 @@ export default function Stats() {
           {Object.entries(DEPARTMENTS).map(([k, v]) => <option key={k} value={k}>BM {v}</option>)}
         </select>
         <div className="spacer" />
-        <button className="btn" onClick={exportCSV}>Xuất Excel (CSV)</button>
+        <button className="btn" onClick={exportCSV}>Xuất Excel (.xlsx)</button>
       </div>
 
       <h4 className="section-title">Theo công việc</h4>
@@ -92,8 +97,8 @@ export default function Stats() {
       <h4 className="section-title">Theo lượt thực hiện (mỗi người × mỗi việc)</h4>
       <div className="stats-row">
         <Stat label="Lượt giao" value={a.total} />
-        <Stat label="Xong đúng hạn" value={a.done} tone="green" />
-        <Stat label="Xong trễ hạn" value={a.late_done} tone="orange" />
+        <Stat label="Hoàn thành đúng hạn" value={a.done} tone="green" />
+        <Stat label="Hoàn thành trễ hạn" value={a.late_done} tone="orange" />
         <Stat label="Quá hạn chưa xong" value={a.overdue} tone="red" />
         <Stat label="Đang thực hiện" value={a.ok + a.soon} tone="blue" />
         <Stat label="Tỉ lệ đúng hạn" value={`${onTime(a)}%`} />

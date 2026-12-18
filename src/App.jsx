@@ -11,6 +11,10 @@ import Stats from './pages/Stats'
 import Admin from './pages/Admin'
 import Profile from './pages/Profile'
 import ForcePassword from './pages/ForcePassword'
+import Leave from './pages/Leave'
+import Minutes from './pages/Minutes'
+import MinuteEditor from './pages/MinuteEditor'
+import MinuteView from './pages/MinuteView'
 
 export default function App() {
   const { session, me } = useApp()
@@ -28,6 +32,11 @@ export default function App() {
         {manager && <Route path="giao-viec/:id" element={<TaskForm />} />}
         {manager && <Route path="thong-ke" element={<Stats />} />}
         {me.is_admin && <Route path="quan-tri" element={<Admin />} />}
+        <Route path="nghi-day" element={<Leave />} />
+        <Route path="bien-ban" element={<Minutes />} />
+        <Route path="bien-ban/moi" element={<MinuteEditor />} />
+        <Route path="bien-ban/:id" element={<MinuteView />} />
+        <Route path="bien-ban/:id/sua" element={<MinuteEditor />} />
         <Route path="ho-so" element={<Profile />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Route>

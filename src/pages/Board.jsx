@@ -1,9 +1,12 @@
 import { useMemo, useState } from 'react'
 import { useApp } from '../lib/store'
-import { AssigneeChips, Empty, Progress, StatusBadge, Stat } from '../components/ui'
+import { Empty } from '../components/ui'
+import { TaskGroups } from '../components/TaskList'
 import TaskDetail from '../components/TaskDetail'
+import Icon from '../components/Icons'
 import { DEPARTMENTS, ROLES } from '../lib/constants'
-import { displayName, fmtDateTime, normalize, progress, relativeDeadline, roleName, taskStatus } from '../lib/utils'
+import { displayName, normalize, taskStatus } from '../lib/utils'
+import { exportTasks } from '../lib/exporters'
 
 export default function Board() {
   const { tasks, byId, me } = useApp()
@@ -23,33 +26,54 @@ export default function Board() {
   }, [withSt])
 
   const filtered = withSt.filter(({ t, st }) => {
-    if (status === 'active' && (st === 'done' || st === 'late_done')) return false
-    if (status === 'completed' && !(st === 'done' || st === 'late_done')) return false
-    if (!['active', 'completed', 'all'].includes(status) && st !== status) return false
+    const fin = st === 'done' || st === 'late_done'
+    if (status === 'active' && fin) return false
+    if (status === 'completed' && !fin) return false
+    if (['overdue', 'soon', 'ok'].includes(status) && st !== status) return false
     if (role && t.assigned_as !== role) return false
     if (onlyMine && t.created_by !== me.id) return false
     if (dept && !t.task_assignees.some((a) => byId[a.user_id]?.department === dept)) return false
     if (person && !t.task_assignees.some((a) => a.user_id === person)) return false
     if (q) {
-      const nq = normalize(q)
       const hay = normalize(t.title + ' ' + t.description + ' ' + t.task_assignees.map((a) => byId[a.user_id]?.full_name).join(' '))
-      if (!hay.includes(nq)) return false
+      if (!hay.includes(normalize(q))) return false
     }
     return true
   })
 
+  const by = (k) => filtered.filter((x) => x.st === k)
+  const groups = [
+    { key: 'overdue', label: 'Quá hạn', items: by('overdue') },
+    { key: 'soon', label: 'Sắp đến hạn', items: by('soon') },
+    { key: 'ok', label: 'Đang thực hiện', items: by('ok') },
+    { key: 'done', label: 'Đã hoàn thành',
+      items: filtered.filter((x) => x.st === 'done' || x.st === 'late_done').sort((a, b) => new Date(b.t.deadline) - new Date(a.t.deadline)),
+      collapsed: status !== 'completed' },
+  ]
   const people = Object.values(byId).filter((p) => p.active).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'vi'))
   const openTask = tasks.find((t) => t.id === openId)
+  const pick = (s) => setStatus(status === s ? 'all' : s)
+  const S = ({ s, tone, val, label }) => (
+    <button className={`stat ${tone || ''}`} onClick={() => pick(s)} style={{ textAlign: 'left', outline: status === s ? '2px solid var(--gold)' : 'none' }}>
+      <div className="stat-val">{val}</div><div className="stat-lbl">{label}</div>
+    </button>
+  )
 
   return (
     <div>
-      <h2 className="page-title">Bảng việc toàn khoa</h2>
+      <div className="page-head">
+        <h2 className="page-title">Bảng việc toàn khoa</h2>
+        <span className="spacer" />
+        <button className="btn btn-sm" onClick={() => exportTasks(filtered.map((x) => x.t), byId, 'bang-viec-toan-khoa')}>
+          <Icon name="download" size={15} /> Xuất Excel ({filtered.length})
+        </button>
+      </div>
       <div className="stats-row">
-        <Stat label="Tổng số việc" value={counts.all} />
-        <Stat label="Đang thực hiện" value={counts.ok} tone="blue" />
-        <Stat label="Sắp đến hạn" value={counts.soon} tone="amber" />
-        <Stat label="Quá hạn" value={counts.overdue} tone="red" />
-        <Stat label="Hoàn thành" value={counts.done + counts.late_done} tone="green" />
+        <S s="all" val={counts.all} label="Tổng số việc" />
+        <S s="ok" tone="stat-blue" val={counts.ok} label="Đang thực hiện" />
+        <S s="soon" tone="stat-amber" val={counts.soon} label="Sắp đến hạn" />
+        <S s="overdue" tone={counts.overdue ? 'stat-red pulse' : ''} val={counts.overdue} label="Quá hạn" />
+        <S s="completed" tone="stat-green" val={counts.done + counts.late_done} label="Hoàn thành" />
       </div>
 
       <div className="filters">
@@ -58,7 +82,7 @@ export default function Board() {
           <option value="active">Chưa hoàn thành</option>
           <option value="overdue">Quá hạn</option>
           <option value="soon">Sắp đến hạn</option>
-          <option value="ok">Đang thực hiện (còn hạn)</option>
+          <option value="ok">Còn hạn</option>
           <option value="completed">Đã hoàn thành</option>
           <option value="all">Tất cả</option>
         </select>
@@ -67,7 +91,7 @@ export default function Board() {
           {Object.entries(DEPARTMENTS).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <select className="input" value={role} onChange={(e) => setRole(e.target.value)}>
-          <option value="">Mọi người giao</option>
+          <option value="">Mọi nguồn giao</option>
           {Object.entries(ROLES).map(([k, v]) => <option key={k} value={k}>{v}</option>)}
         </select>
         <select className="input" value={person} onChange={(e) => setPerson(e.target.value)}>
@@ -77,34 +101,9 @@ export default function Board() {
         <label className="check"><input type="checkbox" checked={onlyMine} onChange={(e) => setOnlyMine(e.target.checked)} /> Việc tôi giao</label>
       </div>
 
-      {filtered.length === 0 ? <Empty>Không có việc phù hợp bộ lọc.</Empty> : (
-        <div className="table-wrap">
-          <table className="table board">
-            <thead>
-              <tr><th>Công việc</th><th>Giao bởi</th><th>Hạn chót</th><th>Trạng thái</th><th>Tiến độ</th><th>Người thực hiện (gạch tên = đã xong)</th></tr>
-            </thead>
-            <tbody>
-              {filtered.map(({ t, st }) => {
-                const pr = progress(t)
-                return (
-                  <tr key={t.id} className={`clickable tr-${st}`} onClick={() => setOpenId(t.id)}>
-                    <td className="td-title">
-                      <div className="strong">{t.title}</div>
-                      {t.requires_evidence && <span className="tag tag-sm">Cần minh chứng</span>}
-                    </td>
-                    <td className="nowrap"><div>{displayName(byId[t.created_by])}</div><div className="muted small">{roleName(t.assigned_as)}</div></td>
-                    <td className="nowrap"><div>{fmtDateTime(t.deadline)}</div>
-                      {st !== 'done' && st !== 'late_done' && <div className={`small ${st === 'overdue' ? 'text-red' : 'muted'}`}>{relativeDeadline(t.deadline)}</div>}</td>
-                    <td><StatusBadge status={st} /></td>
-                    <td><Progress done={pr.done} total={pr.total} /></td>
-                    <td><AssigneeChips task={t} byId={byId} max={10} /></td>
-                  </tr>
-                )
-              })}
-            </tbody>
-          </table>
-        </div>
-      )}
+      {filtered.length === 0
+        ? <Empty>Không có việc phù hợp bộ lọc.</Empty>
+        : <TaskGroups key={status} groups={groups} mode="board" onOpen={setOpenId} />}
       {openTask && <TaskDetail task={openTask} onClose={() => setOpenId(null)} />}
     </div>
   )
