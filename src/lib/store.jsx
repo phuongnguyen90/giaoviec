@@ -145,6 +145,7 @@ export function AppProvider({ children }) {
 
   const openEvidence = useCallback(async (ev) => {
     if (ev.archived_at) return notify('Tệp đã được chuyển sang bản lưu trữ năm (liên hệ Quản trị)', 'err')
+    if (ev.path?.startsWith('demo/')) return window.open('/' + ev.path, '_blank', 'noopener')   // tệp của dữ liệu mẫu
     const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(ev.path, 300, { download: ev.name })
     if (error) return notify(error.message, 'err')
     window.open(data.signedUrl, '_blank', 'noopener')

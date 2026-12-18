@@ -89,7 +89,7 @@ function TaskRow({ t, st, mode, onOpen }) {
                 {busy ? '…' : 'Nộp MC'}
               </button>
             ) : (
-              <button className={`tick ${mine.done_at ? 'on' : ''}`} disabled={busy} onClick={tick}
+              <button className={`tick ${mine.done_at ? 'on' : ''} ${t.requires_approval && mine.done_at && mine.review_status !== 'approved' ? 'tick-wait' : ''}`} disabled={busy || (t.requires_approval && mine.review_status === 'approved')} onClick={tick}
                 title={mine.done_at ? 'Bỏ đánh dấu hoàn thành' : 'Đánh dấu hoàn thành'}>✓</button>
             )}
           </>

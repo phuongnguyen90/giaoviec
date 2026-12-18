@@ -24,6 +24,8 @@ export default function TaskForm() {
   const [description, setDescription] = useState('')
   const [deadline, setDeadline] = useState(defaultDeadline())
   const [requiresEvidence, setRequiresEvidence] = useState(false)
+  const [requiresApproval, setRequiresApproval] = useState(false)
+  const [touched, setTouched] = useState({})
   const [assignedAs, setAssignedAs] = useState(roles.find((r) => r !== 'admin') || roles[0])
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
@@ -53,6 +55,8 @@ export default function TaskForm() {
       setDescription(editing.description || '')
       setDeadline(toLocalInput(editing.deadline))
       setRequiresEvidence(editing.requires_evidence)
+      setRequiresApproval(!!editing.requires_approval)
+      setTouched({ ev: true, ap: true })
       setAssignedAs(editing.assigned_as)
       setSelected(editing.task_assignees.map((a) => a.user_id))
     }
@@ -88,6 +92,7 @@ export default function TaskForm() {
     if (!error) {
       const tid = editing ? editing.id : res.data
       await supabase.rpc('task_set_extra', { p_id: tid, p_report_mode: reportMode, p_document: doc?.id || null })
+      if (requiresApproval !== !!editing?.requires_approval) await supabase.rpc('task_set_approval', { p_id: tid, p_on: requiresApproval })
     }
     setBusy(false)
     if (error) return notify(error.message, 'err')
@@ -101,82 +106,96 @@ export default function TaskForm() {
 
   const byIdLocal = Object.fromEntries(activeProfiles.map((p) => [p.id, p]))
 
+  const setEv = (v) => { setRequiresEvidence(v); if (!v) setRequiresApproval(false); setTouched((x) => ({ ...x, ev: true })) }
+  const setAp = (v) => { setRequiresApproval(v); if (v) setRequiresEvidence(true); setTouched((x) => ({ ...x, ap: true, ev: x.ev || v })) }
+  const reportLabel = { all: 'khi tất cả hoàn thành', each: 'mỗi khi một người hoàn thành', none: 'không gửi' }[reportMode]
+
   return (
     <form className="form-page" onSubmit={submit}>
       <h2 className="page-title">{editing ? 'Sửa việc' : 'Giao việc mới'}</h2>
 
-      <label className="field">Tên công việc
-        <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200}
-          placeholder="Ví dụ: Nộp đề cương chi tiết học phần học kỳ II" />
-      </label>
-      <label className="field">Mô tả / yêu cầu
-        <textarea className="input" rows={4} value={description} onChange={(e) => setDescription(e.target.value)}
+      <section className="key-box">
+        <div className="key-box-head"><span className="key-dot" /> Thông tin cần chọn</div>
+        <label className="field key-field">Tên công việc
+          <input className="input" value={title} onChange={(e) => setTitle(e.target.value)} required maxLength={200}
+            placeholder="Ví dụ: Nộp đề cương chi tiết học phần học kỳ II" />
+        </label>
+
+        <div className="field key-field">
+          <span>Người thực hiện <span className={selected.length ? 'muted' : 'key-need'}>({selected.length ? `${selected.length} người` : 'chưa chọn'})</span></span>
+          <div className="quick-groups">
+            {QUICK_GROUPS.map((g) => {
+              const ids = activeProfiles.filter(g.match).map((p) => p.id)
+              const allIn = ids.length > 0 && ids.every((i) => sel.has(i))
+              return (
+                <button type="button" key={g.key} className={`qg ${allIn ? 'on' : ''}`} disabled={!ids.length} onClick={() => toggleGroup(g)}>
+                  {allIn ? '✓ ' : '@'}{g.label} <span className="muted">{ids.length}</span>
+                </button>
+              )
+            })}
+          </div>
+          <MentionPicker profiles={activeProfiles} selected={sel} onAdd={add} />
+          <div className="selected-list">
+            {selected.length === 0 && <span className="muted">Chưa chọn ai. Gõ tên để gắn thẻ từng người hoặc bấm nhóm nhanh ở trên.</span>}
+            {selected.map((pid) => {
+              const p = byIdLocal[pid]
+              const done = editing?.task_assignees.find((a) => a.user_id === pid)?.done_at
+              return (
+                <span key={pid} className={`chip chip-sel ${done ? 'chip-done' : ''}`} title={done ? 'Đã hoàn thành' : ''}>
+                  {displayName(p)}{p?.department ? ` · ${p.department}` : ''}
+                  <button type="button" onClick={() => remove(pid)} aria-label="Bỏ">✕</button>
+                </span>
+              )
+            })}
+            {selected.length > 0 && <button type="button" className="link small" onClick={() => setSelected([])}>Bỏ chọn tất cả</button>}
+          </div>
+        </div>
+
+        <div className="key-row">
+          <label className="field key-field">Hạn chót
+            <input className="input" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} required />
+            <span className="quick-dl">
+              {[1, 3, 7, 14, 30].map((d) => <button type="button" key={d} className="link small" onClick={() => shiftDeadline(d)}>+{d} ngày</button>)}
+            </span>
+          </label>
+          <ToggleCard on={requiresEvidence} attn={!touched.ev} onChange={setEv} icon="📎" title="Bắt buộc minh chứng"
+            desc={requiresEvidence ? 'Người thực hiện phải tải tệp; tải lên là tự đánh dấu xong' : 'Người thực hiện tự đánh dấu xong'} />
+          <ToggleCard on={requiresApproval} attn={!touched.ap} onChange={setAp} icon="🔍" title="Cần duyệt kết quả" tone="gold"
+            desc={requiresApproval ? 'Việc quan trọng: bạn duyệt Đạt hoặc Trả lại để làm lại' : 'Nộp minh chứng là hoàn thành, không cần duyệt'} />
+        </div>
+      </section>
+
+      <label className="field"><span>Mô tả / yêu cầu <span className="muted small" style={{ fontWeight: 400 }}>(tuỳ chọn)</span></span>
+        <textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
           placeholder="Nội dung, biểu mẫu, nơi nộp…" />
       </label>
 
-      <div className="grid-3">
-        <label className="field">Hạn chót
-          <input className="input" type="datetime-local" value={deadline} onChange={(e) => setDeadline(e.target.value)} required />
-          <span className="quick-dl">
-            {[1, 3, 7, 14, 30].map((d) => <button type="button" key={d} className="link small" onClick={() => shiftDeadline(d)}>+{d} ngày</button>)}
-          </span>
-        </label>
-        <label className="field">Giao với tư cách
-          <select className="input" value={assignedAs} onChange={(e) => setAssignedAs(e.target.value)}>
-            {roles.map((r) => <option key={r} value={r}>{roleName(r)}</option>)}
-          </select>
-        </label>
-        <label className="field check-field">
-          <span>Minh chứng</span>
-          <label className="check"><input type="checkbox" checked={requiresEvidence} onChange={(e) => setRequiresEvidence(e.target.checked)} />
-            Bắt buộc tải minh chứng</label>
-          <span className="muted small">{requiresEvidence ? 'Tải tệp lên sẽ tự động đánh dấu xong' : 'Người thực hiện tự đánh dấu xong'}</span>
-        </label>
-      </div>
-      <div className="grid-2">
-        <label className="field">Email báo cáo cho tôi khi hoàn thành (kèm .zip minh chứng)
-          <select className="input" value={reportMode} onChange={(e) => setReportMode(e.target.value)}>
-            <option value="all">Khi tất cả đã hoàn thành</option>
-            <option value="each">Mỗi khi một người hoàn thành</option>
-            <option value="none">Không gửi email</option>
-          </select>
-        </label>
-        <div className="field">Văn bản kèm theo
-          {doc ? <div className="row-gap"><span className="tag tag-role">{doc.doc_type} {doc.number}</span><span className="small">{doc.summary.slice(0, 80)}</span>
-            <button type="button" className="link danger" onClick={() => setDoc(null)}>bỏ</button></div>
-            : <span className="muted small" style={{ fontWeight: 400 }}>Không có — có thể giao việc trực tiếp từ một văn bản ở tab Văn bản</span>}
+      <details className="auto-box">
+        <summary>
+          <span className="muted">Đã điền sẵn:</span> Giao với tư cách <b>{roleName(assignedAs)}</b> · Email báo cáo <b>{reportLabel}</b>
+          {doc && <> · Văn bản <b>{doc.doc_type} {doc.number}</b></>}
+          <span className="link small" style={{ marginLeft: 8 }}>thay đổi</span>
+        </summary>
+        <div className="grid-3" style={{ marginTop: 10 }}>
+          <label className="field">Giao với tư cách
+            <select className="input" value={assignedAs} onChange={(e) => setAssignedAs(e.target.value)}>
+              {roles.map((r) => <option key={r} value={r}>{roleName(r)}</option>)}
+            </select>
+          </label>
+          <label className="field">Email báo cáo cho tôi (kèm .zip minh chứng)
+            <select className="input" value={reportMode} onChange={(e) => setReportMode(e.target.value)}>
+              <option value="all">Khi tất cả đã hoàn thành</option>
+              <option value="each">Mỗi khi một người hoàn thành</option>
+              <option value="none">Không gửi email</option>
+            </select>
+          </label>
+          <div className="field">Văn bản kèm theo
+            {doc ? <div className="row-gap"><span className="tag tag-role">{doc.doc_type} {doc.number}</span><span className="small">{doc.summary.slice(0, 80)}</span>
+              <button type="button" className="link danger" onClick={() => setDoc(null)}>bỏ</button></div>
+              : <span className="muted small" style={{ fontWeight: 400 }}>Không có — có thể giao việc trực tiếp từ một văn bản ở tab Văn bản</span>}
+          </div>
         </div>
-      </div>
-
-      <div className="field">
-        <span>Người thực hiện <span className="muted">({selected.length} người)</span></span>
-        <div className="quick-groups">
-          {QUICK_GROUPS.map((g) => {
-            const ids = activeProfiles.filter(g.match).map((p) => p.id)
-            const allIn = ids.length > 0 && ids.every((i) => sel.has(i))
-            return (
-              <button type="button" key={g.key} className={`qg ${allIn ? 'on' : ''}`} disabled={!ids.length} onClick={() => toggleGroup(g)}>
-                {allIn ? '✓ ' : '@'}{g.label} <span className="muted">{ids.length}</span>
-              </button>
-            )
-          })}
-        </div>
-        <MentionPicker profiles={activeProfiles} selected={sel} onAdd={add} />
-        <div className="selected-list">
-          {selected.length === 0 && <span className="muted">Chưa chọn ai. Gõ tên để gắn thẻ từng người hoặc bấm nhóm nhanh ở trên.</span>}
-          {selected.map((pid) => {
-            const p = byIdLocal[pid]
-            const done = editing?.task_assignees.find((a) => a.user_id === pid)?.done_at
-            return (
-              <span key={pid} className={`chip chip-sel ${done ? 'chip-done' : ''}`} title={done ? 'Đã hoàn thành' : ''}>
-                {displayName(p)}{p?.department ? ` · ${p.department}` : ''}
-                <button type="button" onClick={() => remove(pid)} aria-label="Bỏ">✕</button>
-              </span>
-            )
-          })}
-          {selected.length > 0 && <button type="button" className="link small" onClick={() => setSelected([])}>Bỏ chọn tất cả</button>}
-        </div>
-      </div>
+      </details>
 
       <div className="form-actions">
         <button type="button" className="btn btn-ghost" onClick={() => nav(-1)}>Hủy</button>
@@ -220,5 +239,15 @@ function MentionPicker({ profiles, selected, onAdd }) {
         </ul>
       )}
     </div>
+  )
+}
+
+// Ô chọn quan trọng: nổi bật, nhấp nháy nhẹ cho đến khi người giao chọn
+function ToggleCard({ on, onChange, icon, title, desc, attn, tone }) {
+  return (
+    <button type="button" className={`toggle-card ${on ? 'on' : ''} ${attn ? 'attn' : ''} ${tone === 'gold' ? 'tc-gold' : ''}`} onClick={() => onChange(!on)} aria-pressed={on}>
+      <span className="tc-box">{on ? '✓' : ''}</span>
+      <span className="tc-body"><span className="tc-title">{icon} {title}</span><span className="tc-desc">{desc}</span></span>
+    </button>
   )
 }

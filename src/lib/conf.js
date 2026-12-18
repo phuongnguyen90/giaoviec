@@ -72,9 +72,11 @@ export async function uploadConfFile(confId, file, { template = false, uid } = {
 }
 
 export async function openConfFile(path, name) {
+  // Tệp của dữ liệu mẫu nằm sẵn trên website (/demo/...)
+  if (path?.startsWith('demo/')) { window.open('/' + path, '_blank', 'noopener'); return }
   const { data, error } = await supabase.storage.from(CONF_BUCKET).createSignedUrl(path, 600, name ? { download: name } : undefined)
   if (error || !data?.signedUrl) {
-    alert(/mau-|\/t\/mau/.test(path) ? 'Đây là tệp minh hoạ của dữ liệu mẫu, không có nội dung thật.' : 'Không mở được tệp: ' + (error?.message || 'không tìm thấy tệp'))
+    alert('Không mở được tệp: ' + (error?.message || 'không tìm thấy tệp'))
     return
   }
   window.open(data.signedUrl, '_blank', 'noopener')

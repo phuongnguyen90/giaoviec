@@ -16,6 +16,8 @@ export default function Layout() {
   const toReview = leaves.filter((l) => l.status === 'pending' && canReviewLeave(me, l, byId)).length
   const toNote = isAcademic(me) ? leaves.filter((l) => l.status === 'approved' && !l.academic_seen_at).length : 0
   const leaveBadge = toReview + toNote
+  const approveBadge = tasks.filter((t) => t.requires_approval && (t.created_by === me.id || me.is_admin))
+    .reduce((n, t) => n + t.task_assignees.filter((a) => a.done_at && a.review_status === 'pending').length, 0)
   const minuteBadge = minutes.filter((m) => (m.secretary_id === me.id && m.status !== 'final' && new Date(m.meeting_at) <= new Date())
     || (m.chair_id === me.id && m.status === 'draft')).length
 
@@ -24,6 +26,7 @@ export default function Layout() {
       { to: '/', label: 'Việc của tôi', icon: 'tasks', badge: (myPending.length + extToReview) || null, hot: myOverdue > 0 || extToReview > 0, end: true },
       manager && { to: '/bang-viec', label: 'Bảng việc toàn khoa', icon: 'board' },
       manager && { to: '/giao-viec', label: 'Giao việc mới', icon: 'plus' },
+      manager && { to: '/duyet-ket-qua', label: 'Duyệt kết quả', icon: 'check', badge: approveBadge || null, hot: approveBadge > 0 },
     ] },
     { sec: 'Văn bản & họp', items: [
       { to: '/van-ban', label: 'Văn bản triển khai', icon: 'doc', badge: docUnread || null, hot: docUnread > 0 },

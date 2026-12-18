@@ -36,6 +36,8 @@ export const STATUS = {
   overdue: { label: 'Quá hạn', cls: 'st-overdue' },
   soon: { label: 'Sắp đến hạn', cls: 'st-soon' },
   ok: { label: 'Đang thực hiện', cls: 'st-ok' },
+  review: { label: 'Chờ duyệt kết quả', cls: 'st-review' },
+  returned: { label: 'Bị trả lại – làm lại', cls: 'st-overdue' },
 }
 
 // Nhóm gắn thẻ nhanh khi giao việc

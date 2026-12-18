@@ -12,6 +12,7 @@ const P = {
   download: 'M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4M7 10l5 5 5-5M12 15V3',
   conf: 'M12 3l9 4.5-9 4.5-9-4.5zM6 9.75V15c0 1.7 2.7 3 6 3s6-1.3 6-3V9.75M21 7.5V13',
   history: 'M3 12a9 9 0 1 0 3-6.7L3 8M3 3v5h5M12 7v5l3 3',
+  check: 'M9 12l2 2 4-4M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z',
   logout: 'M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9',
 }
 export default function Icon({ name, size }) {

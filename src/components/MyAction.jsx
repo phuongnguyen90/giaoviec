@@ -11,6 +11,9 @@ export default function MyAction({ task, compact }) {
   const [busy, setBusy] = useState(false)
   const [note, setNote] = useState(mine?.note || '')
   if (!mine) return null
+  const approval = task.requires_approval
+  const approved = approval && mine.review_status === 'approved'
+  const returned = approval && !mine.done_at && mine.review_status === 'returned'
 
   const pick = async (e) => {
     const list = [...e.target.files]
@@ -29,20 +32,30 @@ export default function MyAction({ task, compact }) {
   return (
     <div className="my-action">
       <input ref={inputRef} type="file" multiple hidden onChange={pick} />
+      {returned && (
+        <div className="alert alert-err" style={{ marginBottom: 8 }}>
+          ↩ Kết quả bị người giao trả lại{mine.return_count > 1 ? ` (lần ${mine.return_count})` : ''}: <b>{mine.review_note}</b>. Sửa lại, tải minh chứng mới rồi nộp lại.
+        </div>
+      )}
       <div className="my-action-row">
-        {mine.done_at ? (
+        {approved ? (
+          <span className="done-mark">✓ Kết quả đã được duyệt Đạt{mine.reviewed_at ? ` lúc ${fmtDateTime(mine.reviewed_at)}` : ''}{mine.review_note ? ` — “${mine.review_note}”` : ''}</span>
+        ) : approval && mine.done_at ? (
+          <span className="review-mark">⏳ Đã nộp lúc {fmtDateTime(mine.done_at)} — chờ người giao duyệt kết quả</span>
+        ) : mine.done_at ? (
           <span className="done-mark">✓ Bạn đã hoàn thành lúc {fmtDateTime(mine.done_at)}</span>
         ) : task.requires_evidence ? (
           <span className="hint">Việc yêu cầu minh chứng — tải tệp lên sẽ tự động hoàn thành</span>
         ) : null}
         <div className="spacer" />
-        <button className="btn btn-sm" disabled={busy} onClick={() => inputRef.current.click()}>
-          {busy ? 'Đang xử lý…' : task.requires_evidence ? 'Tải minh chứng' : 'Đính kèm tệp'}
-        </button>
-        {(!task.requires_evidence || mine.done_at) && (
+        {!approved && <button className="btn btn-sm" disabled={busy} onClick={() => inputRef.current.click()}>
+          {busy ? 'Đang xử lý…' : task.requires_evidence ? (returned ? 'Tải minh chứng mới' : 'Tải minh chứng') : 'Đính kèm tệp'}
+        </button>}
+        {returned && files.length > 0 && <button className="btn btn-sm btn-primary" disabled={busy} onClick={toggle}>↻ Nộp lại kết quả</button>}
+        {!approved && !returned && (!task.requires_evidence || mine.done_at) && (
           <button className={`btn btn-sm ${mine.done_at ? 'btn-ghost' : 'btn-primary'}`} disabled={busy} onClick={toggle}
             title={mine.done_at && task.requires_evidence ? 'Bỏ đánh dấu (minh chứng vẫn được giữ)' : ''}>
-            {mine.done_at ? 'Hoàn tác' : '✓ Đánh dấu xong'}
+            {mine.done_at ? (approval ? 'Rút lại' : 'Hoàn tác') : approval ? '✓ Nộp kết quả' : '✓ Đánh dấu xong'}
           </button>
         )}
       </div>
@@ -52,7 +65,7 @@ export default function MyAction({ task, compact }) {
             <li key={f.id}>
               <button className="link" onClick={() => openEvidence(f)}>{f.name}</button>
               <span className="muted"> {fmtSize(f.size)}</span>
-              <button className="link danger" onClick={() => confirm(`Xóa tệp "${f.name}"?`) && deleteEvidence(f)}>xóa</button>
+              {!approved && <button className="link danger" onClick={() => confirm(`Xóa tệp "${f.name}"?`) && deleteEvidence(f)}>xóa</button>}
             </li>
           ))}
         </ul>

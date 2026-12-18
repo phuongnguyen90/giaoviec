@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { Empty } from '../components/ui'
 import { TaskGroups } from '../components/TaskList'
@@ -34,16 +35,21 @@ export default function MyTasks() {
   const done = base.filter((x) => x.st === 'done' || x.st === 'late_done')
     .sort((a, b) => new Date(b.t.deadline) - new Date(a.t.deadline))
   const groups = [
+    { key: 'returned', label: 'Bị trả lại – cần làm lại', items: by('returned') },
     { key: 'overdue', label: 'Quá hạn', items: by('overdue') },
     { key: 'soon', label: 'Sắp đến hạn (≤ 3 ngày)', items: by('soon') },
     { key: 'ok', label: 'Đang thực hiện', items: by('ok') },
+    { key: 'review', label: 'Đã nộp – chờ duyệt kết quả', items: by('review') },
     { key: 'done', label: 'Đã hoàn thành', items: done, collapsed: true },
   ]
-  const overdue = groups[0].items.length
-  const soon = groups[1].items.length
+  const overdue = by('overdue').length
+  const soon = by('soon').length
+  const returnedMine = by('returned')
+  const nav = useNavigate()
   const openTask = tasks.find((t) => t.id === openId)
   const myTaskIds = new Set(tasks.filter((t) => t.created_by === me.id).map((t) => t.id))
   const extToReview = extensions.filter((x) => x.status === 'pending' && myTaskIds.has(x.task_id)).length
+  const toApprove = tasks.filter((t) => t.requires_approval && myTaskIds.has(t.id)).reduce((n, t) => n + t.task_assignees.filter((a) => a.done_at && a.review_status === 'pending').length, 0)
 
   return (
     <div>
@@ -55,8 +61,13 @@ export default function MyTasks() {
         </button>
       </div>
 
-      {(overdue > 0 || soon > 0 || extToReview > 0) && (
+      {(overdue > 0 || soon > 0 || extToReview > 0 || toApprove > 0 || (tab === 'mine' && returnedMine.length > 0)) && (
         <div className="alerts">
+          {tab === 'mine' && returnedMine.map(({ t }) => {
+            const a = t.task_assignees.find((x) => x.user_id === me.id)
+            return <button key={t.id} className="alert alert-err pulse" onClick={() => setOpenId(t.id)}>↩ Kết quả bị trả lại: <b>{t.title}</b>{a?.review_note && <> — “{a.review_note}”</>}</button>
+          })}
+          {toApprove > 0 && <button className="alert alert-warn" onClick={() => nav('/duyet-ket-qua')}>🔍 <b>{toApprove}</b> kết quả chờ bạn duyệt</button>}
           {extToReview > 0 && <button className="alert alert-warn" style={{ cursor: 'pointer' }} onClick={() => setTab('created')}>⏱ <b>{extToReview}</b> yêu cầu gia hạn chờ bạn duyệt — mở việc để duyệt</button>}
           {overdue > 0 && <div className="alert alert-err pulse">⚠ {tab === 'mine' ? 'Bạn có' : 'Có'} <b>{overdue}</b> việc quá hạn chưa hoàn thành</div>}
           {soon > 0 && <div className="alert alert-warn">⏳ <b>{soon}</b> việc sắp đến hạn trong 3 ngày tới</div>}

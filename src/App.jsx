@@ -24,6 +24,7 @@ import PaperDetail from './pages/PaperDetail'
 import ReviewTask from './pages/ReviewTask'
 import PublicConf from './pages/PublicConf'
 import AuditLog from './pages/AuditLog'
+import ReviewResults from './pages/ReviewResults'
 import { canOrganize } from './lib/conf'
 
 const confRoutes = (me) => [
@@ -75,6 +76,7 @@ export default function App() {
         {manager && <Route path="giao-viec" element={<TaskForm />} />}
         {manager && <Route path="giao-viec/:id" element={<TaskForm />} />}
         {manager && <Route path="thong-ke" element={<Stats />} />}
+        {manager && <Route path="duyet-ket-qua" element={<ReviewResults />} />}
         {me.is_admin && <Route path="quan-tri" element={<Admin />} />}
         <Route path="nghi-day" element={<Leave />} />
         <Route path="van-ban" element={<Documents />} />

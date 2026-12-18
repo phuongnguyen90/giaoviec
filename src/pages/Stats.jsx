@@ -5,7 +5,7 @@ import { DEPARTMENTS, ROLES } from '../lib/constants'
 import { deptName, displayName, taskStatus, personStatus } from '../lib/utils'
 import { exportXlsx, stamp } from '../lib/excel'
 
-const blank = () => ({ total: 0, done: 0, late_done: 0, overdue: 0, soon: 0, ok: 0 })
+const blank = () => ({ total: 0, done: 0, late_done: 0, overdue: 0, soon: 0, ok: 0, review: 0, returned: 0 })
 const add = (o, st) => { o.total++; o[st]++ }
 const byRate = ([, a], [, b]) => rate(b) - rate(a) || onTime(b) - onTime(a) || b.total - a.total
 const rate = (o) => (o.total ? Math.round(((o.done + o.late_done) / o.total) * 100) : 0)

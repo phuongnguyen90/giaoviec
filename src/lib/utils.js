@@ -57,8 +57,18 @@ export function effDeadline(task, a) {
   return a?.extended_deadline || task.deadline
 }
 
+// Đã hoàn thành thật sự: việc cần duyệt thì phải được người giao duyệt "Đạt"
+export function isDone(task, a) {
+  if (!a?.done_at) return false
+  return !task?.requires_approval || a.review_status === 'approved'
+}
+
 // Trạng thái của một người thực hiện theo hạn hiệu lực
 export function personStatus(task, a, now = Date.now()) {
+  if (task?.requires_approval && a) {
+    if (a.done_at && a.review_status !== 'approved') return 'review'
+    if (!a.done_at && a.review_status === 'returned') return 'returned'
+  }
   return assigneeStatus(effDeadline(task, a), a?.done_at, now)
 }
 
@@ -69,13 +79,15 @@ export function taskStatus(task, now = Date.now()) {
   const sts = list.map((a) => personStatus(task, a, now))
   if (sts.every((x) => x === 'done' || x === 'late_done')) return sts.includes('late_done') ? 'late_done' : 'done'
   if (sts.includes('overdue')) return 'overdue'
+  if (sts.includes('returned')) return 'returned'
   if (sts.includes('soon')) return 'soon'
+  if (sts.every((x) => x === 'done' || x === 'late_done' || x === 'review')) return 'review'
   return 'ok'
 }
 
 export function progress(task) {
   const list = task.task_assignees || []
-  const done = list.filter((a) => a.done_at).length
+  const done = list.filter((a) => isDone(task, a)).length
   return { done, total: list.length, pct: list.length ? Math.round((done / list.length) * 100) : 0 }
 }
 

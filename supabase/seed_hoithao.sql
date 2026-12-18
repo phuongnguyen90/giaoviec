@@ -2,7 +2,7 @@
 -- DỮ LIỆU MẪU — HỘI THẢO KHOA HỌC (chạy sau migration_04). Chạy lại nhiều lần không sao.
 -- Gồm: 1 hội thảo cấp khoa đang nhận bài (8 bài, đủ các trạng thái), 1 seminar cấp bộ môn đã tổ chức,
 --      2 tài khoản mẫu ngoài khoa (không đăng nhập được, chỉ để minh hoạ).
--- Tệp bài viết trong dữ liệu mẫu chỉ là tên tệp minh hoạ, không có nội dung thật.
+-- Tệp mẫu (bài viết, mẫu trình bày, phiếu phản biện) là tệp thật với nội dung tự tạo thử, đặt tại /demo/hoi-thao/ của website.
 -- Xoá: delete from conferences where title like '[Mẫu]%';
 -- =====================================================================
 do $$
@@ -51,6 +51,8 @@ E'Trí tuệ nhân tạo và khoa học dữ liệu\nHệ thống thông tin và
     'Hội trường A, Trường Đại học Phạm Văn Đồng', d + interval '70 day' + interval '1 hour',
     d + interval '20 day', d + interval '35 day', d + interval '45 day', d + interval '55 day', 2, true, u_trung, d - interval '25 day')
   returning id into ca;
+  update conferences set template_path = 'demo/hoi-thao/Mau-trinh-bay-bai-viet_ITEdu2027.docx', template_name = 'Mau-trinh-bay-bai-viet_ITEdu2027.docx',
+    review_form_path = 'demo/hoi-thao/Phieu-phan-bien_ITEdu2027.docx', review_form_name = 'Phieu-phan-bien_ITEdu2027.docx' where id = ca;
 
   -- B001 — ngoài khoa — chấp nhận
   insert into papers (conference_id, code, author_id, title, authors, affiliation, abstract, keywords, status, decision_note, decided_by, decided_at, created_at)
@@ -59,7 +61,7 @@ E'Trí tuệ nhân tạo và khoa học dữ liệu\nHệ thống thông tin và
     'Bài báo đề xuất mô hình CNN–BiLSTM–CTC nhận dạng chữ viết tay tiếng Việt trên phiếu trả lời tự luận ngắn, đạt độ chính xác ký tự 96,2% trên tập 12.000 mẫu thu thập tại hai trường THPT.',
     'nhận dạng chữ viết tay, học sâu, CTC, chấm thi', 'accepted', 'Chấp nhận đăng kỷ yếu. Tác giả chỉnh sửa nhỏ theo góp ý phản biện trong bản hoàn chỉnh.', u_trung, d - interval '2 day', d - interval '22 day')
   returning id into p;
-  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', ca || '/u/' || x1 || '/mau-B001.pdf', 'B001_Nhan-dang-chu-viet-tay.pdf', 1843200, x1, d - interval '22 day');
+  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', 'demo/hoi-thao/B001_Nhan-dang-chu-viet-tay.pdf', 'B001_Nhan-dang-chu-viet-tay.pdf', 1843200, x1, d - interval '22 day');
   insert into reviews (paper_id, reviewer_id, assigned_by, assigned_at, due_at, status, responded_at, recommendation, scores, comments_author, comments_chair, submitted_at) values
     (p, u_toan, u_pu, d - interval '20 day', d - interval '6 day', 'submitted', d - interval '19 day', 'accept', '{"relevance":5,"novelty":4,"quality":4,"presentation":4}',
      E'Bài viết có đóng góp rõ ràng, thực nghiệm đầy đủ.\n1. Bổ sung so sánh với mô hình TrOCR.\n2. Thống nhất ký hiệu trong mục 3.', 'Đề nghị chấp nhận.', d - interval '9 day'),
@@ -80,7 +82,7 @@ E'Trí tuệ nhân tạo và khoa học dữ liệu\nHệ thống thông tin và
     'ThS. Phạm Khánh Bảo – Khoa CNTT, Trường ĐH Phạm Văn Đồng – pkbao@pdu.edu.vn', 'Khoa Công nghệ thông tin, Trường Đại học Phạm Văn Đồng',
     'Trình bày thiết kế và triển khai hệ thống giao việc, theo dõi minh chứng, cảnh báo hạn chót cho đơn vị cấp khoa với phân quyền dòng dữ liệu (RLS).',
     'chuyển đổi số, quản lý công việc, Supabase, RLS', 'reviewed', d - interval '18 day') returning id into p;
-  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', ca || '/u/' || u_bao || '/mau-B002.pdf', 'B002_He-thong-giao-viec.pdf', 1210000, u_bao, d - interval '18 day');
+  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', 'demo/hoi-thao/B002_He-thong-giao-viec.pdf', 'B002_He-thong-giao-viec.pdf', 1210000, u_bao, d - interval '18 day');
   insert into reviews (paper_id, reviewer_id, assigned_by, assigned_at, due_at, status, responded_at, recommendation, scores, comments_author, comments_chair, submitted_at) values
     (p, u_hue, u_pu, d - interval '15 day', d + interval '3 day', 'submitted', d - interval '14 day', 'minor', '{"relevance":5,"novelty":3,"quality":4,"presentation":4}',
      'Hệ thống có tính ứng dụng cao. Cần bổ sung số liệu đánh giá sau triển khai (số người dùng, thời gian xử lý việc).', '', d - interval '4 day'),
@@ -97,7 +99,7 @@ E'Trí tuệ nhân tạo và khoa học dữ liệu\nHệ thống thông tin và
     'ThS. Nguyễn Thị Thúy Quỳnh – Khoa CNTT, Trường ĐH Phạm Văn Đồng', 'Khoa Công nghệ thông tin, Trường Đại học Phạm Văn Đồng',
     'Đề xuất tiến trình dạy học dự án với Scratch cho học sinh lớp 4–5, thực nghiệm tại 3 trường tiểu học, đánh giá năng lực tư duy máy tính bằng bộ công cụ Dr. Scratch.',
     'Scratch, dạy học dự án, tư duy máy tính, tiểu học', 'under_review', d - interval '16 day') returning id into p;
-  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', ca || '/u/' || u_quynh || '/mau-B003.docx', 'B003_Scratch-du-an.docx', 860000, u_quynh, d - interval '16 day');
+  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', 'demo/hoi-thao/B003_Scratch-du-an.docx', 'B003_Scratch-du-an.docx', 860000, u_quynh, d - interval '16 day');
   insert into reviews (paper_id, reviewer_id, assigned_by, assigned_at, due_at, status, responded_at, recommendation, scores, comments_author, submitted_at) values
     (p, u_viet, u_pu, d - interval '12 day', d + interval '5 day', 'submitted', d - interval '11 day', 'minor', '{"relevance":5,"novelty":3,"quality":3,"presentation":4}',
      'Cần mô tả rõ nhóm đối chứng và cách chọn mẫu.', d - interval '3 day');
@@ -114,7 +116,7 @@ E'Trí tuệ nhân tạo và khoa học dữ liệu\nHệ thống thông tin và
     'Khảo sát khả năng của mô hình ngôn ngữ lớn trong việc chấm điểm và sinh nhận xét cho bài tập lập trình Python nhập môn, so sánh với giảng viên trên 420 bài nộp.',
     'mô hình ngôn ngữ lớn, chấm bài tự động, lập trình', 'revision',
     'Đề nghị tác giả chỉnh sửa theo ý kiến 2 phản biện, nộp bản sửa kèm bảng giải trình trong 10 ngày.', u_trung, d - interval '1 day', d - interval '21 day') returning id into p;
-  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', ca || '/u/' || u_nhan || '/mau-B004.pdf', 'B004_LLM-cham-bai.pdf', 990000, u_nhan, d - interval '21 day');
+  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', 'demo/hoi-thao/B004_LLM-cham-bai.pdf', 'B004_LLM-cham-bai.pdf', 990000, u_nhan, d - interval '21 day');
   insert into reviews (paper_id, reviewer_id, assigned_by, assigned_at, due_at, status, responded_at, recommendation, scores, comments_author, comments_chair, submitted_at) values
     (p, u_thanh, u_pu, d - interval '19 day', d - interval '5 day', 'submitted', d - interval '18 day', 'major', '{"relevance":5,"novelty":4,"quality":2,"presentation":3}',
      E'1. Thiết kế thực nghiệm chưa kiểm soát yếu tố prompt; cần báo cáo đầy đủ prompt sử dụng.\n2. Cần chỉ số đồng thuận (Cohen kappa) giữa mô hình và giảng viên.\n3. Thảo luận rủi ro về tính công bằng khi chấm.', 'Chủ đề hay nhưng phương pháp còn yếu.', d - interval '6 day'),
@@ -132,7 +134,7 @@ E'Trí tuệ nhân tạo và khoa học dữ liệu\nHệ thống thông tin và
     'ThS. Võ Đức Lân – Khoa CNTT, Trường ĐH Phạm Văn Đồng', 'Khoa Công nghệ thông tin, Trường Đại học Phạm Văn Đồng',
     'Áp dụng thuật toán FP-Growth trên dữ liệu tuyển sinh 2020–2025 để phát hiện các mẫu tổ hợp môn – ngành học, làm cơ sở tư vấn tuyển sinh.',
     'khai phá dữ liệu, luật kết hợp, tuyển sinh', 'submitted', d - interval '2 day') returning id into p;
-  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', ca || '/u/' || u_lan || '/mau-B005.pdf', 'B005_Luat-ket-hop-tuyen-sinh.pdf', 720000, u_lan, d - interval '2 day');
+  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', 'demo/hoi-thao/B005_Luat-ket-hop-tuyen-sinh.pdf', 'B005_Luat-ket-hop-tuyen-sinh.pdf', 720000, u_lan, d - interval '2 day');
   insert into paper_events (paper_id, at, actor, kind, note) values (p, d - interval '2 day', u_lan, 'submitted', 'Nộp bài');
 
   -- B006 — Trang — đang phản biện: 1 chờ nhận lời, 1 từ chối
@@ -141,7 +143,7 @@ E'Trí tuệ nhân tạo và khoa học dữ liệu\nHệ thống thông tin và
     'ThS. Nguyễn Thị Thùy Trang – Khoa CNTT, Trường ĐH Phạm Văn Đồng', 'Khoa Công nghệ thông tin, Trường Đại học Phạm Văn Đồng',
     'Đề xuất giao thức xác thực dựa trên khóa đối xứng nhẹ cho cảm biến trong phòng học thông minh, phân tích an toàn và chi phí năng lượng.',
     'IoT, xác thực, an toàn thông tin', 'under_review', d - interval '9 day') returning id into p;
-  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', ca || '/u/' || u_trang || '/mau-B006.pdf', 'B006_Xac-thuc-IoT.pdf', 650000, u_trang, d - interval '9 day');
+  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', 'demo/hoi-thao/B006_Xac-thuc-IoT.pdf', 'B006_Xac-thuc-IoT.pdf', 650000, u_trang, d - interval '9 day');
   insert into reviews (paper_id, reviewer_id, assigned_by, assigned_at, due_at, status, responded_at, comments_chair) values
     (p, u_mau, u_pu, d - interval '6 day', d + interval '10 day', 'declined', d - interval '5 day', 'Trùng lịch coi thi, không đảm bảo thời hạn.'),
     (p, u_tho, u_pu, d - interval '1 day', d + interval '12 day', 'assigned', null, '');
@@ -156,7 +158,7 @@ E'Trí tuệ nhân tạo và khoa học dữ liệu\nHệ thống thông tin và
     'ThS. Phạm Văn Tho – Khoa CNTT, Trường ĐH Phạm Văn Đồng', 'Khoa Công nghệ thông tin, Trường Đại học Phạm Văn Đồng',
     'Áp dụng giải thuật di truyền cho bài toán xếp lịch thi học kỳ với ràng buộc phòng và cán bộ coi thi.',
     'xếp lịch thi, giải thuật di truyền', 'rejected', 'Nội dung trùng lặp nhiều với công bố trước; khuyến khích tác giả phát triển thêm và gửi đợt sau.', u_trung, d - interval '3 day', d - interval '23 day') returning id into p;
-  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', ca || '/u/' || u_tho || '/mau-B007.pdf', 'B007_Xep-lich-thi-GA.pdf', 540000, u_tho, d - interval '23 day');
+  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', 'demo/hoi-thao/B007_Xep-lich-thi-GA.pdf', 'B007_Xep-lich-thi-GA.pdf', 540000, u_tho, d - interval '23 day');
   insert into reviews (paper_id, reviewer_id, assigned_by, assigned_at, due_at, status, responded_at, recommendation, scores, comments_author, submitted_at) values
     (p, u_toan, u_pu, d - interval '21 day', d - interval '8 day', 'submitted', d - interval '20 day', 'reject', '{"relevance":4,"novelty":1,"quality":2,"presentation":3}',
      'Phương pháp đã được công bố rộng rãi; bài chưa có điểm mới so với các nghiên cứu trước.', d - interval '10 day'),
@@ -170,7 +172,7 @@ E'Trí tuệ nhân tạo và khoa học dữ liệu\nHệ thống thông tin và
   insert into papers (conference_id, code, author_id, title, authors, affiliation, abstract, keywords, status, created_at)
   values (ca, 'B008', u_anh, 'Thiết kế học liệu đa phương tiện cho học phần Đồ họa ứng dụng',
     'ThS. Nguyễn Ánh – Khoa CNTT, Trường ĐH Phạm Văn Đồng', 'Khoa Công nghệ thông tin, Trường Đại học Phạm Văn Đồng', '', 'học liệu số, đa phương tiện', 'withdrawn', d - interval '14 day') returning id into p;
-  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', ca || '/u/' || u_anh || '/mau-B008.pdf', 'B008_Hoc-lieu-da-phuong-tien.pdf', 400000, u_anh, d - interval '14 day');
+  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', 'demo/hoi-thao/B008_Hoc-lieu-da-phuong-tien.pdf', 'B008_Hoc-lieu-da-phuong-tien.pdf', 400000, u_anh, d - interval '14 day');
   insert into paper_events (paper_id, at, actor, kind, note) values
     (p, d - interval '14 day', u_anh, 'submitted', 'Nộp bài'), (p, d - interval '8 day', u_anh, 'withdrawn', 'Tác giả rút bài để hoàn thiện thêm số liệu');
 
@@ -185,14 +187,21 @@ E'Trí tuệ nhân tạo và khoa học dữ liệu\nHệ thống thông tin và
   values (cb, 'B001', u_thanh, 'Học tăng cường trong điều khiển đèn giao thông', 'ThS. Bùi Công Thành', 'Bộ môn Khoa học máy tính', '', 'học tăng cường', 'camera_ready', u_toan, d - interval '28 day', d - interval '50 day')
   returning id into p;
   insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values
-    (p, 'submission', cb || '/u/' || u_thanh || '/mau-S1.pdf', 'Seminar_Hoc-tang-cuong.pdf', 500000, u_thanh, d - interval '50 day'),
-    (p, 'camera_ready', cb || '/u/' || u_thanh || '/mau-S1-final.pdf', 'Seminar_Hoc-tang-cuong_final.pdf', 520000, u_thanh, d - interval '24 day');
+    (p, 'submission', 'demo/hoi-thao/Seminar_Hoc-tang-cuong.pdf', 'Seminar_Hoc-tang-cuong.pdf', 500000, u_thanh, d - interval '50 day'),
+    (p, 'camera_ready', 'demo/hoi-thao/Seminar_Hoc-tang-cuong_final.pdf', 'Seminar_Hoc-tang-cuong_final.pdf', 520000, u_thanh, d - interval '24 day');
   insert into reviews (paper_id, reviewer_id, assigned_by, assigned_at, status, responded_at, recommendation, scores, comments_author, submitted_at) values
     (p, u_nhan, u_trang, d - interval '44 day', 'submitted', d - interval '43 day', 'accept', '{"relevance":5,"novelty":3,"quality":4,"presentation":4}', 'Trình bày tốt.', d - interval '32 day');
   insert into papers (conference_id, code, author_id, title, authors, affiliation, abstract, keywords, status, decided_by, decided_at, created_at)
   values (cb, 'B002', u_trang, 'Phát hiện bất thường trên dữ liệu chuỗi thời gian', 'ThS. Nguyễn Thị Thùy Trang', 'Bộ môn Khoa học máy tính', '', 'chuỗi thời gian', 'accepted', u_toan, d - interval '28 day', d - interval '48 day')
   returning id into p;
-  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', cb || '/u/' || u_trang || '/mau-S2.pdf', 'Seminar_Bat-thuong-chuoi-thoi-gian.pdf', 610000, u_trang, d - interval '48 day');
+  insert into paper_files (paper_id, kind, path, name, size, uploaded_by, created_at) values (p, 'submission', 'demo/hoi-thao/Seminar_Bat-thuong-chuoi-thoi-gian.pdf', 'Seminar_Bat-thuong-chuoi-thoi-gian.pdf', 610000, u_trang, d - interval '48 day');
   insert into reviews (paper_id, reviewer_id, assigned_by, assigned_at, status, responded_at, recommendation, scores, comments_author, submitted_at) values
     (p, u_tho, u_trang, d - interval '44 day', 'submitted', d - interval '43 day', 'minor', '{"relevance":5,"novelty":3,"quality":3,"presentation":4}', 'Bổ sung tập dữ liệu thực nghiệm.', d - interval '31 day');
+
+  -- Phiếu phản biện đã điền (tệp mẫu)
+  update reviews r set file_path = 'demo/hoi-thao/' || v.f, file_name = v.f
+  from (values ('B001', u_toan, 'Phieu-phan-bien_B001_PB1.docx'), ('B001', x2, 'Phieu-phan-bien_B001_PB2.docx'),
+               ('B004', u_thanh, 'Phieu-phan-bien_B004_PB1.docx'), ('B007', u_toan, 'Phieu-phan-bien_B007_PB1.docx')) v(code, uid, f),
+       papers p
+  where p.conference_id = ca and p.code = v.code and r.paper_id = p.id and r.reviewer_id = v.uid;
 end $$;

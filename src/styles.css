@@ -528,3 +528,47 @@ details summary { cursor: pointer; }
 .text-green { color: var(--green); }
 .link.danger, .danger { color: var(--red); }
 .side-box .kv + h4, .side-box p + h4 { margin-top: 12px; }
+
+/* ---------------- Giao việc: ô quan trọng nổi bật ---------------- */
+.key-box { background: linear-gradient(135deg, #fffaf0, var(--mint-25)); border: 1.5px solid #ecd9b4; border-left: 5px solid var(--gold); border-radius: var(--radius);
+  padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 12px; margin-bottom: 14px; box-shadow: var(--shadow-sm); }
+.key-box-head { display: flex; align-items: center; gap: 8px; font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: .05em; color: #8a6427; }
+.key-dot { width: 9px; height: 9px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 0 4px #f3e3c3; }
+.key-field > span:first-child, .key-field { color: var(--ink); }
+.key-field .input { border-color: #e2c993; background: #fff; }
+.key-field .input:focus { border-color: var(--gold); box-shadow: 0 0 0 3px #f6e7c8; }
+.key-need { color: var(--red); font-weight: 700; }
+.key-row { display: grid; grid-template-columns: minmax(220px, 1fr) 1fr 1fr; gap: 12px; align-items: stretch; }
+.toggle-card { display: flex; gap: 10px; align-items: flex-start; text-align: left; border: 2px dashed var(--mint-300); background: #fff; border-radius: 12px;
+  padding: 10px 12px; cursor: pointer; font: inherit; color: inherit; transition: .15s; }
+.toggle-card:hover { border-color: var(--primary); }
+.toggle-card.attn { animation: tc-glow 1.8s ease-in-out infinite; }
+.toggle-card.on { border-style: solid; border-color: var(--primary); background: var(--mint-50); box-shadow: 0 0 0 3px var(--mint-100); animation: none; }
+.toggle-card.tc-gold.on { border-color: var(--gold); background: #fff7e8; box-shadow: 0 0 0 3px #f6e7c8; }
+.tc-box { width: 24px; height: 24px; border-radius: 7px; border: 2px solid var(--mint-300); display: grid; place-items: center; font-weight: 800; color: #fff; flex: none; background: #fff; }
+.toggle-card.on .tc-box { background: var(--primary); border-color: var(--primary); }
+.toggle-card.tc-gold.on .tc-box { background: var(--gold); border-color: var(--gold); }
+.tc-body { display: flex; flex-direction: column; gap: 2px; }
+.tc-title { font-weight: 700; font-size: 14px; }
+.tc-desc { font-size: 12px; color: var(--muted); }
+@keyframes tc-glow { 0%, 100% { box-shadow: 0 0 0 0 rgba(196, 154, 84, 0); border-color: var(--mint-300); } 50% { box-shadow: 0 0 0 4px rgba(196, 154, 84, .25); border-color: var(--gold); } }
+.auto-box { border: 1px solid var(--line); border-radius: 10px; background: #fff; padding: 9px 12px; margin-bottom: 12px; font-size: 13px; }
+.auto-box summary { cursor: pointer; list-style: none; }
+.auto-box summary::-webkit-details-marker { display: none; }
+.auto-box[open] summary .link { display: none; }
+@media (max-width: 900px) { .key-row { grid-template-columns: 1fr; } }
+
+/* ---------------- Duyệt kết quả ---------------- */
+.st-review { background: #f3ecfb; color: #6b3fa0; }
+.tag-review { background: #f3ecfb; color: #6b3fa0; border: 1px solid #ddccf2; }
+.chip-review { background: #f3ecfb; color: #6b3fa0; border-color: #ddccf2; }
+.review-mark { color: #6b3fa0; font-weight: 600; font-size: 13px; }
+.tick.tick-wait { background: #8a63bd; border-color: #8a63bd; }
+.review-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(340px, 1fr)); gap: 12px; }
+.rv-card { background: #fff; border: 1px solid var(--line); border-left: 4px solid #8a63bd; border-radius: var(--radius); padding: 12px 14px; display: flex; flex-direction: column; gap: 6px; box-shadow: var(--shadow-sm); }
+.rv-head { display: flex; gap: 8px; align-items: flex-start; justify-content: space-between; }
+.rv-head .link { text-align: left; font-size: 14.5px; }
+.rv-who { font-size: 13px; display: flex; gap: 6px; flex-wrap: wrap; align-items: center; }
+.rv-actions { display: flex; gap: 8px; justify-content: flex-end; }
+.act-col { display: flex; flex-direction: column; gap: 4px; align-items: stretch; min-width: 86px; }
+.act-col .btn { justify-content: center; }

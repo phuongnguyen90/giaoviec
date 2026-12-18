@@ -1,5 +1,5 @@
 import { STATUS } from '../lib/constants'
-import { shortName, displayName, assigneeStatus, personStatus } from '../lib/utils'
+import { shortName, displayName, assigneeStatus, personStatus, isDone } from '../lib/utils'
 
 export function StatusBadge({ status }) {
   const s = STATUS[status] || STATUS.ok
@@ -18,7 +18,7 @@ export function Progress({ done, total }) {
 
 // Danh sách người thực hiện: người đã xong bị gạch tên
 export function AssigneeChips({ task, byId, max = 99, meId }) {
-  const list = [...(task.task_assignees || [])].sort((a, b) => Number(!!a.done_at) - Number(!!b.done_at))
+  const list = [...(task.task_assignees || [])].sort((a, b) => Number(isDone(task, a)) - Number(isDone(task, b)))
   const shown = list.slice(0, max)
   return (
     <div className="chips">
@@ -27,8 +27,8 @@ export function AssigneeChips({ task, byId, max = 99, meId }) {
         const st = personStatus(task, a)
         return (
           <span key={a.user_id}
-            className={`chip ${a.done_at ? 'chip-done' : ''} ${st === 'overdue' ? 'chip-overdue' : ''} ${a.user_id === meId ? 'chip-me' : ''}`}
-            title={`${displayName(p)}${a.done_at ? ' — đã xong' : ''}`}>
+            className={`chip ${isDone(task, a) ? 'chip-done' : ''} ${st === 'overdue' || st === 'returned' ? 'chip-overdue' : ''} ${st === 'review' ? 'chip-review' : ''} ${a.user_id === meId ? 'chip-me' : ''}`}
+            title={`${displayName(p)}${isDone(task, a) ? ' — đã xong' : st === 'review' ? ' — chờ duyệt kết quả' : st === 'returned' ? ' — bị trả lại' : ''}`}>
             {shortName(p)}
           </span>
         )

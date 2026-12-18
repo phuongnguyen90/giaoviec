@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import { Modal, StatusBadge, Progress } from './ui'
 import MyAction from './MyAction'
 import {
-  deptName, displayName, effDeadline, fmtDateTime, fmtSize, personStatus, progress, relativeDeadline, roleName, taskStatus, toLocalInput,
+  deptName, displayName, effDeadline, isDone, fmtDateTime, fmtSize, personStatus, progress, relativeDeadline, roleName, taskStatus, toLocalInput,
 } from '../lib/utils'
 
 function plusDays(base, d) {
@@ -33,13 +33,19 @@ export default function TaskDetail({ task, onClose }) {
   const myPending = pendingReqs.find((x) => x.user_id === me.id)
   const myLast = reqs.find((x) => x.user_id === me.id && x.status !== 'pending')
   const rows = [...task.task_assignees].sort((a, b) =>
-    Number(!!a.done_at) - Number(!!b.done_at) || displayName(byId[a.user_id]).localeCompare(displayName(byId[b.user_id]), 'vi'))
+    Number(isDone(task, a)) - Number(isDone(task, b)) || displayName(byId[a.user_id]).localeCompare(displayName(byId[b.user_id]), 'vi'))
   const overdueIds = task.task_assignees.filter((a) => personStatus(task, a) === 'overdue').map((a) => a.user_id)
 
   const rpc = async (fn, args, ok) => {
     const { error } = await supabase.rpc(fn, args)
     if (error) { notify(error.message, 'err'); return false }
     notify(ok); reload(); return true
+  }
+  const waiting = task.task_assignees.filter((a) => task.requires_approval && a.done_at && a.review_status !== 'approved')
+  const review = async (users, ok) => {
+    let note = ''
+    if (!ok) { note = prompt('Lý do trả lại (người thực hiện sẽ thấy để sửa):', ''); if (!note?.trim()) return }
+    await rpc('review_result', { p_task: task.id, p_users: users, p_ok: ok, p_note: note }, ok ? `Đã duyệt Đạt ${users.length} kết quả` : 'Đã trả lại kết quả')
   }
   const openExtend = (ids) => { setExtFor(ids); setExtDate(plusDays(task.deadline, 3)) }
 
@@ -49,7 +55,7 @@ export default function TaskDetail({ task, onClose }) {
         <div><span className="muted">Giao bởi:</span> {displayName(creator)} <span className="tag tag-role">{roleName(task.assigned_as)}</span></div>
         <div><span className="muted">Hạn chót chung:</span> <b>{fmtDateTime(task.deadline)}</b> <span className="muted">({relativeDeadline(task.deadline)})</span></div>
         <div><span className="muted">Ngày giao:</span> {fmtDateTime(task.created_at)}</div>
-        <div><span className="muted">Minh chứng:</span> {task.requires_evidence ? 'Bắt buộc' : 'Không bắt buộc'}</div>
+        <div><span className="muted">Minh chứng:</span> {task.requires_evidence ? 'Bắt buộc' : 'Không bắt buộc'}{task.requires_approval && <span className="tag tag-review" style={{ marginLeft: 6 }}>Cần duyệt kết quả</span>}</div>
         <div className="detail-status"><StatusBadge status={st} /> <Progress done={pr.done} total={pr.total} /></div>
       </div>
       {task.description && <div className="desc">{task.description}</div>}
@@ -118,6 +124,13 @@ export default function TaskDetail({ task, onClose }) {
           <button className="btn btn-xs btn-ghost" onClick={() => setExtFor(null)}>Hủy</button>
         </div>
       )}
+      {isCreator && task.requires_approval && waiting.length > 0 && (
+        <div className="alert alert-warn" style={{ marginTop: 8 }}>
+          🔍 <b>{waiting.length}</b> kết quả chờ bạn duyệt
+          <span className="spacer" />
+          <button className="btn btn-xs btn-primary" onClick={() => review(waiting.map((a) => a.user_id), true)}>✓ Đạt tất cả {waiting.length}</button>
+        </div>
+      )}
       <div className="table-wrap" style={{ marginTop: 8 }}>
         <table className="table stack">
           <thead>
@@ -128,8 +141,8 @@ export default function TaskDetail({ task, onClose }) {
               const p = byId[a.user_id]
               const files = (task.evidences || []).filter((e) => e.user_id === a.user_id)
               return (
-                <tr key={a.user_id} className={a.done_at ? 'row-done' : ''}>
-                  <td className={a.done_at ? 'strike strong' : 'strong'}>{displayName(p)}</td>
+                <tr key={a.user_id} className={isDone(task, a) ? 'row-done' : ''}>
+                  <td className={isDone(task, a) ? 'strike strong' : 'strong'}>{displayName(p)}</td>
                   <td data-l="Bộ môn">{p?.department || '—'}</td>
                   <td><StatusBadge status={personStatus(task, a)} /></td>
                   <td data-l="Hạn" className="nowrap small">{fmtDateTime(effDeadline(task, a))}{a.extended_deadline && <div><span className="tag tag-role tag-sm">Đã gia hạn</span></div>}</td>
@@ -139,9 +152,15 @@ export default function TaskDetail({ task, onClose }) {
                       <div key={f.id}><button className="link small" onClick={() => openEvidence(f)}>{f.name}</button> <span className="muted small">{fmtSize(f.size)}</span></div>
                     ))}
                     {a.note && <div className="muted note small">“{a.note}”</div>}
+                    {task.requires_approval && a.review_note && <div className={`small ${a.review_status === 'returned' ? 'text-red' : 'text-green'}`}>{a.review_status === 'returned' ? `↩ Trả lại${a.return_count > 1 ? ` lần ${a.return_count}` : ''}: ` : '✓ '}{a.review_note}</div>}
                   </td>
                   {isCreator && (
-                    <td className="nowrap">
+                    <td className="act-col">
+                      {task.requires_approval && a.done_at && a.review_status !== 'approved' && <>
+                        <button className="btn btn-xs btn-primary" onClick={() => review([a.user_id], true)}>✓ Đạt</button>
+                        <button className="btn btn-xs btn-danger-ghost" onClick={() => review([a.user_id], false)}>↩ Trả lại</button>
+                      </>}
+                      {task.requires_approval && a.review_status === 'approved' && <button className="btn btn-xs btn-ghost" title="Trả lại kết quả đã duyệt" onClick={() => review([a.user_id], false)}>↩</button>}
                       {!a.done_at && <button className="btn btn-xs" onClick={() => openExtend([a.user_id])}>Gia hạn</button>}
                       {a.extended_deadline && !a.done_at && (
                         <button className="btn btn-xs btn-ghost" onClick={() => rpc('extend_deadline', { p_task: task.id, p_users: [a.user_id], p_deadline: null }, 'Đã bỏ gia hạn')}>Bỏ</button>

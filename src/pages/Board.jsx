@@ -43,9 +43,11 @@ export default function Board() {
 
   const by = (k) => filtered.filter((x) => x.st === k)
   const groups = [
+    { key: 'returned', label: 'Bị trả lại – cần làm lại', items: by('returned') },
     { key: 'overdue', label: 'Quá hạn', items: by('overdue') },
     { key: 'soon', label: 'Sắp đến hạn', items: by('soon') },
     { key: 'ok', label: 'Đang thực hiện', items: by('ok') },
+    { key: 'review', label: 'Đã nộp – chờ duyệt kết quả', items: by('review') },
     { key: 'done', label: 'Đã hoàn thành',
       items: filtered.filter((x) => x.st === 'done' || x.st === 'late_done').sort((a, b) => new Date(b.t.deadline) - new Date(a.t.deadline)),
       collapsed: status !== 'completed' },

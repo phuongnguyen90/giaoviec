@@ -19,6 +19,7 @@ export default function PublicConf() {
     nav(session ? `/hoi-thao/${id}` : `/?${mode}=1`)
   }
   const download = async () => {
+    if (c.template_path?.startsWith('demo/')) return window.open('/' + c.template_path, '_blank', 'noopener')
     const { data } = await supabase.storage.from(CONF_BUCKET).createSignedUrl(c.template_path, 600, { download: c.template_name })
     if (data) window.open(data.signedUrl, '_blank', 'noopener')
   }
