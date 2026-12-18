@@ -118,10 +118,12 @@ export default function Documents() {
                     <div className="trow-main">
                       <div className="trow-title" title={d.summary}>{unread && <span className="unread-pill">Chưa đọc</span>}{d.summary}</div>
                       <div className="trow-meta">
-                        {d.audience?.includes('exam') ? <span className="tag tag-exam"><span className="imp-dot" />Lịch thi</span> : <span className="tag">{d.doc_type || 'Văn bản'}</span>}
+                        {d.audience?.includes('exam') && <span className="tag tag-exam"><span className="imp-dot" />Lịch thi</span>}
+                        {d.require_ack && (mineRead?.acknowledged_at
+                          ? <span className="tag tag-acked">✓ Đã xác nhận đọc</span>
+                          : <span className="tag tag-must">Bắt buộc đọc</span>)}
                         {d.number && <span>Số {d.number}</span>}
                         <span className="tm-hide">{d.issuer}</span>
-                        {d.require_ack && <span className="tag tag-role">Cần xác nhận</span>}
                         {d.archived_at && <span className="tag">Đã lưu trữ</span>}
                       </div>
                     </div>
