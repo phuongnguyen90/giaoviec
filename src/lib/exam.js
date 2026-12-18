@@ -114,7 +114,7 @@ export function buildShortMatcher(profiles) {
 const ROLE_COLS = [
   { re: /coi thi.*ch[aấ]m thi|ch[aấ]m thi.*coi thi/i, role: 'Coi thi' },
   { re: /^(?!.*s[oố] ).*(coi thi|cbct|gi[aá]m th[iị])/i, role: 'Coi thi' },
-  { re: /^(?!.*(th[oờ]i gian|b[aắ]t đ[aầ]u)).*ch[aấ]m thi/i, role: null }, // chấm thi: không nhắc
+  { re: /^(?!.*(th[oờ]i gian|b[aắ]t đ[aầ]u)).*ch[aấ]m thi/i, role: 'Chấm thi' },
   { re: /gi[oớ]i thi[eệ]u đ[eề]|ra đ[eề]/i, role: 'Ra đề' },
   { re: /ph[aả]n bi[eệ]n đ[eề]/i, role: 'Phản biện đề' },
 ]
@@ -144,7 +144,7 @@ function examSheet(rows, profiles, opts) {
   if (subRow) for (let j = 0; j < sub.length; j++) if (/^s[aá]ng$|^chi[eề]u$/i.test(sub[j]) && !dateCols.includes(j)) dateCols.push(j)
   const roleCols = []
   H.forEach((c, j) => { if (j === cGrade) return; const r = ROLE_COLS.find((x) => x.re.test(c)); if (r?.role) roleCols.push({ j, role: r.role }) })
-  const today = new Date().toISOString().slice(0, 10)
+  const today = opts?.today || new Date().toISOString().slice(0, 10)
   const out = []
   const info = { khaothi: 0, past: 0, giaovu: 0 }
   const tl = rows.slice(0, 15).map((r) => r.filter(Boolean).join(' ').trim()).find((l) => /^l[iị]ch (thi|coi|ch[aấ]m)/i.test(l))
@@ -154,12 +154,14 @@ function examSheet(rows, profiles, opts) {
     const r = rows[i].map((c) => String(c ?? '').trim())
     const subject = cSubj >= 0 ? r[cSubj] : ''
     if (!subject) continue
-    let date = '', time = ''
+    let date = '', time = '', session = ''
     for (const j of dateCols) {
       const d = parseDate(r[j]); if (!d) continue
       date = d
       const s = subRow ? sub[j] : r[j]
-      time = /chi[eề]u/i.test(s) ? T.chieu : /s[aá]ng/i.test(s) ? T.sang : (parseTime(r[j]) || T.sang)
+      session = /chi[eề]u/i.test(s) ? 'chiều' : /s[aá]ng/i.test(s) ? 'sáng' : ''
+      time = session === 'chiều' ? T.chieu : session === 'sáng' ? T.sang : (parseTime(r[j]) || T.sang)
+      if (!session) session = time >= '12:00' ? 'chiều' : 'sáng'
       break
     }
     if (!date) continue
@@ -180,16 +182,17 @@ function examSheet(rows, profiles, opts) {
     }
     for (const [role, e] of Object.entries(byRole)) {
       let d = date, t = time
-      if (role === 'Chấm thi') { const g = parseDate(r[cGrade]); d = g && g >= date ? g : date; t = '' }
+      // chấm thi: theo ngày bắt đầu chấm, buổi lấy theo cột Sáng/Chiều của môn thi
+      if (role === 'Chấm thi') { const g = parseDate(r[cGrade]); d = g && g >= date ? g : date }
       if (role === 'Ra đề' || role === 'Phản biện đề') { d = addDays(date, -deDays); t = '' }
       if (d < today) { info.past++; continue }
-      out.push({ key: Math.random(), role, ...base, date: d, time: t, examDate: date, people: [...new Set(e.people)], unmatched: e.unmatched, raw: r.filter(Boolean).join(' | ').slice(0, 200) })
+      out.push({ key: Math.random(), role, ...base, date: d, time: t, session: t ? session : '', examDate: date, people: [...new Set(e.people)], unmatched: e.unmatched, raw: r.filter(Boolean).join(' | ').slice(0, 200) })
     }
   }
   return { slots: out, info }
 }
 
-export async function parseExamFile(file, profiles, pdfRows) {
+export async function parseExamFile(file, profiles, pdfRows, opts) {
   const match = buildMatcher(profiles)
   if (/\.(xlsx|xls|csv)$/i.test(file.name)) {
     const XLSX = await import('xlsx')
@@ -198,7 +201,7 @@ export async function parseExamFile(file, profiles, pdfRows) {
     let fallback = []
     for (const name of wb.SheetNames) {
       const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, dateNF: 'dd/mm/yyyy', defval: '' })
-      const res = examSheet(rows, profiles)
+      const res = examSheet(rows, profiles, opts)
       if (res) { all.push(...res.slots); ['khaothi', 'past', 'giaovu'].forEach((k) => { info[k] += res.info[k] }); if (res.info.title && !info.title) info.title = res.info.title }
       else { const f = fromRows(rows, match).slots; if (f.length > fallback.length) fallback = f }
     }
@@ -271,7 +274,7 @@ export function parseDispatch(text, profiles, unit = /cntt|c[oô]ng ngh[eệ] th
     if (!names || !date) continue
     if (date < today) continue
     const label = { sang: 'sáng', chieu: 'chiều', toi: 'tối' }[ses] || ''
-    slots.push({ key: Math.random(), role: 'Coi thi', date, time: T[ses] || T.sang, subject: `Buổi ${label}`.trim(), cls: '', room: place, duration: 240,
+    slots.push({ key: Math.random(), role: 'Coi thi', date, time: T[ses] || T.sang, session: label || 'sáng', subject: `Buổi ${label}`.trim(), cls: '', room: place, duration: 240,
       people: [...new Set(names.people)], unmatched: names.unmatched, raw: line.slice(0, 200) })
   }
   return { slots, info }

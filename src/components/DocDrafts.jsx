@@ -156,19 +156,21 @@ export default function DocDrafts({ drafts, setDrafts, onDone, forceMode }) {
         const dd = (x) => new Date(x + 'T00:00:00').toLocaleDateString('vi-VN')
         const others = s.people.length > 1 ? ` Cùng thực hiện: ${s.people.map((id) => displayName(byId[id])).join(', ')}.` : ''
         let title, desc, due
+        const buoi = s.session ? `buổi ${s.session}` : ''
         if (role === 'Ra đề' || role === 'Phản biện đề') {
           due = new Date(`${s.date}T17:00:00`)
           title = `${role}: ${hp} – nộp trước ${dd(s.date)}`
           desc = `${role} học phần ${hp} (thi ngày ${dd(s.examDate || s.date)}). Nộp đề trước ngày ${dd(s.date)}.${others} Theo ${ref}.`
         } else if (role === 'Chấm thi') {
-          due = new Date(`${s.date}T17:00:00`)
-          title = `Chấm thi: ${hp} – từ ${dd(s.date)}`
-          desc = `Chấm thi học phần ${hp}, bắt đầu chấm ngày ${dd(s.date)}.${others} Theo ${ref}.`
+          const start = new Date(`${s.date}T${s.time || '07:00'}:00`)
+          due = new Date(start.getTime() + 4 * 3600000)
+          title = `Chấm thi: ${hp} – ${buoi ? buoi + ' ' : ''}${dd(s.date)}`
+          desc = `Chấm thi học phần ${hp}, ${buoi ? buoi + ' ' : ''}ngày ${dd(s.date)}${s.time ? ' (' + s.time + ')' : ''}.${others} Theo ${ref}.`
         } else {
           const start = new Date(`${s.date}T${s.time || '07:00'}:00`)
           due = new Date(start.getTime() + (Number(s.duration) || Number(it.duration) || 120) * 60000)
-          title = `${role}: ${hp}${s.room ? ' – P.' + s.room : ''} – ${dd(s.date)} ${s.time}`
-          desc = `${role} lúc ${s.time} ngày ${dd(s.date)}${s.room ? ', phòng ' + s.room : ''}.${others} Theo ${ref}.`
+          title = `${role}: ${hp}${s.room ? ' – ' + (/^[A-Z]?\d/.test(s.room) ? 'P.' : '') + s.room : ''} – ${buoi ? buoi + ' ' : ''}${dd(s.date)} ${s.time}`
+          desc = `${role} ${buoi ? buoi + ' ' : ''}lúc ${s.time} ngày ${dd(s.date)}${s.room ? ', ' + s.room : ''}.${others} Theo ${ref}.`
         }
         await mk(title, desc, due.toISOString(), s.people, false, 'none')
       }
@@ -301,13 +303,19 @@ export default function DocDrafts({ drafts, setDrafts, onDone, forceMode }) {
                 {it.slots.length > 0 && (
                   <div className="table-wrap" style={{ maxHeight: 360, overflowY: 'auto' }}>
                     <table className="table compact stack">
-                      <thead><tr><th>Việc</th><th>Ngày</th><th>Giờ</th><th>Học phần · Lớp</th><th>Phòng</th><th>Cán bộ</th><th /></tr></thead>
+                      <thead><tr><th>Việc</th><th>Ngày</th><th>Buổi</th><th>Học phần · Lớp</th><th>Phòng</th><th>Cán bộ</th><th /></tr></thead>
                       <tbody>
                         {it.slots.map((s) => (
                           <tr key={s.key}>
                             <td><span className={`role-tag rt-${normRole(s.role)}`}>{s.role || 'Coi thi'}</span></td>
                             <td><input className="input input-sm" type="date" value={s.date} onChange={(e) => updSlot(d.key, s.key, { date: e.target.value })} /></td>
-                            <td><input className="input input-sm no-cap" style={{ width: 70 }} placeholder="cả ngày" value={s.time} onChange={(e) => updSlot(d.key, s.key, { time: e.target.value })} /></td>
+                            <td>
+                              {s.role === 'Ra đề' || s.role === 'Phản biện đề' ? <span className="muted small">hạn nộp</span> : (
+                                <select className="input input-sm" style={{ width: 84 }} value={s.session || (s.time >= '12:00' ? 'chiều' : 'sáng')}
+                                  onChange={(e) => updSlot(d.key, s.key, { session: e.target.value, time: e.target.value === 'chiều' ? '13:30' : e.target.value === 'tối' ? '18:00' : '07:00' })}>
+                                  <option value="sáng">Sáng</option><option value="chiều">Chiều</option><option value="tối">Tối</option>
+                                </select>)}
+                            </td>
                             <td className="small">{s.subject}{s.cls && <div className="muted">{s.cls}</div>}</td>
                             <td className="small">{s.room}</td>
                             <td>
@@ -326,7 +334,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone, forceMode }) {
                     </table>
                   </div>
                 )}
-                <p className="muted small">Mỗi dòng tạo một việc giao đúng cán bộ: Coi thi (theo buổi), Ra đề / Phản biện đề (hạn nộp trước ngày thi 2 tuần). Mỗi cán bộ được nhắc trên trang "Việc của tôi" và qua email: chiều hôm trước (theo ngày) và tối Chủ nhật (lịch cả tuần). Tên gọi được đổi ra họ tên đầy đủ; môn do Phòng Khảo thí phân không hiển thị, nếu phân cho Khoa thì giao cho giáo vụ.</p>
+                <p className="muted small">Mỗi dòng tạo một việc giao đúng cán bộ: Coi thi, Chấm thi (buổi sáng/chiều lấy theo cột Sáng/Chiều của lịch), Ra đề / Phản biện đề (hạn nộp trước ngày thi 2 tuần). Mỗi cán bộ được nhắc trên trang "Việc của tôi" và qua email: chiều hôm trước (theo ngày) và tối Chủ nhật (lịch cả tuần). Tên gọi được đổi ra họ tên đầy đủ; môn do Phòng Khảo thí phân không hiển thị, nếu phân cho Khoa thì giao cho giáo vụ.</p>
               </div>
             )}
           </div>

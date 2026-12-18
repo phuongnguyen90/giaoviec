@@ -110,7 +110,7 @@ export default function MyTasks() {
 }
 
 // Nhắc lịch coi thi / hạn nộp đề của tôi: hôm nay, ngày mai, 7 ngày tới
-export const REMIND_RE = /^(Coi thi|Ra đề|Phản biện đề):/
+export const REMIND_RE = /^(Coi thi|Chấm thi|Ra đề|Phản biện đề):/
 // Cột riêng: lịch coi thi, ra đề, phản biện đề — không lẫn vào việc chung
 function ExamPanel({ items, me, mine, onOpen }) {
   const [showDone, setShowDone] = useState(false)
@@ -122,14 +122,14 @@ function ExamPanel({ items, me, mine, onOpen }) {
   const rows = items.map((t) => ({ t, diff: Math.round((day(t.deadline) - today) / 86400000), done: doneOf(t) }))
   const todo = rows.filter((x) => !x.done && x.diff >= 0).sort((a, b) => new Date(a.t.deadline) - new Date(b.t.deadline))
   // buổi coi thi đã qua coi như xong; ra đề quá hạn thì báo
-  const passed = (x) => x.diff < 0 && kind(x.t.title) === 'Coi thi'
+  const passed = (x) => x.diff < 0 && ['Coi thi', 'Chấm thi'].includes(kind(x.t.title))
   const late = rows.filter((x) => !x.done && x.diff < 0 && !passed(x))
   const done = rows.filter((x) => x.done || passed(x))
   const when = (d) => (d === 0 ? 'Hôm nay' : d === 1 ? 'Ngày mai' : d <= 7 ? `${d} ngày nữa` : (() => { const x = new Date(Date.now() + d * 86400000); return `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}` })())
   const Row = ({ x }) => (
-    <div role="button" tabIndex={0} className={`er-row ${!x.done && x.diff >= 0 ? 'er-up' : ''} ${!x.done && x.diff <= 1 && x.diff >= 0 ? 'er-hot' : ''} ${x.done ? 'er-done' : ''} ${x.diff < 0 && !x.done && kind(x.t.title) !== 'Coi thi' ? 'er-late' : ''} ${passed(x) ? 'er-done' : ''}`} onClick={() => onOpen(x.t.id)}>
-      <span className="er-when">{!x.done && x.diff >= 0 && <span className="er-imp" title="Quan trọng" />}{x.done ? '✓' : x.diff < 0 ? (kind(x.t.title) === 'Coi thi' ? 'Đã qua' : 'Quá hạn') : when(x.diff)}</span>
-      <span className={`role-tag rt-${{ 'Coi thi': 'coi', 'Ra đề': 'de', 'Phản biện đề': 'pb' }[kind(x.t.title)] || 'coi'}`}>{kind(x.t.title)}</span>
+    <div role="button" tabIndex={0} className={`er-row ${!x.done && x.diff >= 0 ? 'er-up' : ''} ${!x.done && x.diff <= 1 && x.diff >= 0 ? 'er-hot' : ''} ${x.done ? 'er-done' : ''} ${x.diff < 0 && !x.done && !['Coi thi', 'Chấm thi'].includes(kind(x.t.title)) ? 'er-late' : ''} ${passed(x) ? 'er-done' : ''}`} onClick={() => onOpen(x.t.id)}>
+      <span className="er-when">{!x.done && x.diff >= 0 && <span className="er-imp" title="Quan trọng" />}{x.done ? '✓' : x.diff < 0 ? (['Coi thi', 'Chấm thi'].includes(kind(x.t.title)) ? 'Đã qua' : 'Quá hạn') : when(x.diff)}</span>
+      <span className={`role-tag rt-${{ 'Coi thi': 'coi', 'Chấm thi': 'cham', 'Ra đề': 'de', 'Phản biện đề': 'pb' }[kind(x.t.title)] || 'coi'}`}>{kind(x.t.title)}</span>
       <span className="er-title">{x.t.title.slice(kind(x.t.title).length + 1).trim()}</span>
       {x.t.document_id && <button type="button" className="er-doc" title="Xem lịch thi (cả tệp)" onClick={(e) => { e.stopPropagation(); setDocId(x.t.document_id) }}><Icon name="eye" size={13} /></button>}
     </div>
