@@ -29,6 +29,8 @@ export function roleBadges(p) {
   if (p.is_head) out.push(`Trưởng BM${p.department ? ' ' + p.department : ''}`)
   if (p.is_youth_secretary) out.push('Bí thư LCĐ')
   if (p.is_union_chair) out.push('CT Công đoàn')
+  if (p.is_academic_affairs) out.push('Giáo vụ khoa')
+  if (p.is_office_assistant) out.push('Trợ lý VP khoa')
   if (p.is_admin) out.push('Quản trị')
   return out
 }

@@ -12,6 +12,8 @@ export const ROLES = {
   head: 'Trưởng bộ môn',
   youth: 'Bí thư Liên chi đoàn',
   union: 'Chủ tịch Công đoàn',
+  academic: 'Giáo vụ khoa',
+  office: 'Trợ lý văn phòng khoa',
   admin: 'Quản trị',
 }
 
@@ -20,6 +22,8 @@ export const ROLE_FLAG = {
   head: 'is_head',
   youth: 'is_youth_secretary',
   union: 'is_union_chair',
+  academic: 'is_academic_affairs',
+  office: 'is_office_assistant',
   admin: 'is_admin',
 }
 

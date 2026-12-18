@@ -9,6 +9,8 @@ const FLAGS = [
   ['is_head', 'Trưởng BM', 'Trưởng bộ môn (của bộ môn đã chọn)'],
   ['is_youth_secretary', 'Bí thư LCĐ', 'Bí thư Liên chi đoàn'],
   ['is_union_chair', 'CT CĐ', 'Chủ tịch Công đoàn'],
+  ['is_academic_affairs', 'Giáo vụ', 'Giáo vụ khoa'],
+  ['is_office_assistant', 'Trợ lý VP', 'Trợ lý văn phòng khoa'],
   ['in_youth_union', 'Thuộc LCĐ', 'Thành viên Liên chi đoàn (nhận việc khi gắn thẻ nhóm Liên chi đoàn)'],
   ['in_trade_union', 'CĐ viên', 'Công đoàn viên (nhận việc khi gắn thẻ nhóm Công đoàn)'],
   ['is_admin', 'Quản trị', 'Quản trị hệ thống: duyệt tài khoản, phân chức danh'],
@@ -36,7 +38,8 @@ export default function Admin() {
       const { error } = await supabase.rpc('admin_update_profile', {
         p_id: id, p_full_name: p.full_name, p_title: p.title, p_department: p.department || '',
         p_is_dean: p.is_dean, p_is_head: p.is_head, p_is_youth_secretary: p.is_youth_secretary,
-        p_is_union_chair: p.is_union_chair, p_in_youth_union: p.in_youth_union, p_in_trade_union: p.in_trade_union,
+        p_is_union_chair: p.is_union_chair, p_is_academic_affairs: p.is_academic_affairs,
+        p_is_office_assistant: p.is_office_assistant, p_in_youth_union: p.in_youth_union, p_in_trade_union: p.in_trade_union,
         p_is_admin: p.is_admin, p_active: p.active,
       })
       if (error) { notify(`${p.full_name || p.email}: ${error.message}`, 'err'); setSaving(false); return }
@@ -50,7 +53,7 @@ export default function Admin() {
   return (
     <div>
       <h2 className="page-title">Quản trị người dùng</h2>
-      <p className="muted">Mọi người dùng đều là Giảng viên; các chức danh bên dưới là quyền bổ sung. Người có một trong bốn chức danh Lãnh đạo khoa, Trưởng BM, Bí thư LCĐ, CT Công đoàn được giao việc và xem bảng việc toàn khoa.
+      <p className="muted">Mọi người dùng đều là Giảng viên; các chức danh bên dưới là quyền bổ sung. Người có một trong các chức danh Lãnh đạo khoa, Trưởng BM, Bí thư LCĐ, CT Công đoàn, Giáo vụ khoa, Trợ lý VP khoa được giao việc và xem bảng việc toàn khoa.
         {pending > 0 && <b className="text-red"> Có {pending} tài khoản chờ duyệt.</b>}</p>
       <div className="filters">
         <input className="input" placeholder="Tìm theo tên hoặc email" value={q} onChange={(e) => setQ(e.target.value)} />

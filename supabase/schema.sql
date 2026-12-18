@@ -20,6 +20,8 @@ create table if not exists public.profiles (
   is_head             boolean not null default false,    -- Trưởng bộ môn (của department)
   is_youth_secretary  boolean not null default false,    -- Bí thư Liên chi đoàn
   is_union_chair      boolean not null default false,    -- Chủ tịch Công đoàn
+  is_academic_affairs boolean not null default false,    -- Giáo vụ khoa
+  is_office_assistant boolean not null default false,    -- Trợ lý văn phòng khoa
   in_youth_union      boolean not null default false,    -- Thành viên Liên chi đoàn
   in_trade_union      boolean not null default true,     -- Công đoàn viên
   is_admin            boolean not null default false,    -- Quản trị hệ thống
@@ -36,7 +38,7 @@ create table if not exists public.tasks (
   description        text not null default '',
   deadline           timestamptz not null,
   requires_evidence  boolean not null default false,
-  assigned_as        text not null check (assigned_as in ('dean','head','youth','union','admin')),
+  assigned_as        text not null,
   created_by         uuid not null default auth.uid() references public.profiles(id) on delete restrict,
   created_at         timestamptz not null default now(),
   updated_at         timestamptz not null default now()
@@ -69,6 +71,11 @@ create index if not exists evidences_task_idx on public.evidences(task_id);
 
 -- Bắt buộc đổi mật khẩu ở lần đăng nhập đầu (tài khoản do quản trị tạo sẵn)
 alter table public.profiles add column if not exists must_change_password boolean not null default false;
+alter table public.profiles add column if not exists is_academic_affairs boolean not null default false;
+alter table public.profiles add column if not exists is_office_assistant boolean not null default false;
+alter table public.tasks drop constraint if exists tasks_assigned_as_check;
+alter table public.tasks add constraint tasks_assigned_as_check
+  check (assigned_as in ('dean','head','youth','union','academic','office','admin'));
 
 -- ---------------------------------------------------------------------
 -- 3. HÀM KIỂM TRA QUYỀN (security definer để tránh đệ quy RLS)
@@ -87,7 +94,8 @@ $$;
 create or replace function public.is_manager() returns boolean
 language sql stable security definer set search_path = public as $$
   select coalesce((
-    select active and (is_dean or is_head or is_youth_secretary or is_union_chair or is_admin)
+    select active and (is_dean or is_head or is_youth_secretary or is_union_chair
+                       or is_academic_affairs or is_office_assistant or is_admin)
     from profiles where id = auth.uid()), false)
 $$;
 
@@ -99,6 +107,8 @@ language sql stable security definer set search_path = public as $$
       when 'head'  then is_head
       when 'youth' then is_youth_secretary
       when 'union' then is_union_chair
+      when 'academic' then is_academic_affairs
+      when 'office' then is_office_assistant
       when 'admin' then is_admin
       else false end
     from profiles where id = uid), false)
@@ -362,10 +372,12 @@ begin
 end $$;
 
 -- Quản trị cập nhật hồ sơ, chức danh, kích hoạt tài khoản
+drop function if exists public.admin_update_profile(uuid, text, text, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean);
 create or replace function public.admin_update_profile(
   p_id uuid, p_full_name text, p_title text, p_department text,
   p_is_dean boolean, p_is_head boolean, p_is_youth_secretary boolean,
-  p_is_union_chair boolean, p_in_youth_union boolean, p_in_trade_union boolean,
+  p_is_union_chair boolean, p_is_academic_affairs boolean, p_is_office_assistant boolean,
+  p_in_youth_union boolean, p_in_trade_union boolean,
   p_is_admin boolean, p_active boolean
 ) returns void
 language plpgsql security definer set search_path = public as $$
@@ -381,6 +393,7 @@ begin
     department = nullif(p_department, ''),
     is_dean = p_is_dean, is_head = p_is_head,
     is_youth_secretary = p_is_youth_secretary, is_union_chair = p_is_union_chair,
+    is_academic_affairs = p_is_academic_affairs, is_office_assistant = p_is_office_assistant,
     in_youth_union = p_in_youth_union, in_trade_union = p_in_trade_union,
     is_admin = p_is_admin, active = p_active
   where id = p_id;
@@ -395,7 +408,7 @@ $$;
 grant execute on function public.clear_must_change_password() to authenticated;
 grant execute on function public.create_task(text, text, timestamptz, boolean, text, uuid[]) to authenticated;
 grant execute on function public.update_task(uuid, text, text, timestamptz, boolean, text, uuid[]) to authenticated;
-grant execute on function public.admin_update_profile(uuid, text, text, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean) to authenticated;
+grant execute on function public.admin_update_profile(uuid, text, text, text, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean, boolean) to authenticated;
 
 -- ---------------------------------------------------------------------
 -- 8. KHO LƯU TRỮ MINH CHỨNG
