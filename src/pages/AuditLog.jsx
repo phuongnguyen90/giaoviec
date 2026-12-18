@@ -36,6 +36,7 @@ export default function AuditLog() {
   const [q, setQ] = useState('')
   const [hideTicks, setHideTicks] = useState(true)
   const [limit, setLimit] = useState(300)
+  const [openId, setOpenId] = useState(null)
 
   const load = useCallback(async () => {
     let qy = supabase.from('audit_log').select('*').order('at', { ascending: false }).limit(limit * 2)
@@ -101,32 +102,53 @@ export default function AuditLog() {
         <div className="audit-cols">
           <section className="audit-col">
             <h3 className="audit-head audit-edit">✎ Lịch sử sửa <span>{edits.length}</span></h3>
-            {edits.length === 0 ? <Empty>Không có thao tác sửa.</Empty> : edits.map((r) => (
-              <article key={r.id} className="audit-item">
-                <div className="audit-meta"><b>{who(r)}</b><span className="muted">{fmtDateTime(r.at)}</span></div>
-                <div className="audit-obj"><span className="tag">{TABLES[r.table_name] || r.table_name}</span> {r.label || <span className="muted">(không tên)</span>}</div>
-                <table className="audit-diff"><tbody>{Object.entries(r.changes).map(([k, [a, b]]) => (
-                  <tr key={k}><th>{FIELDS[k] || k}</th><td className="old">{val(a)}</td><td className="arrow">→</td><td className="new">{val(b)}</td></tr>
-                ))}</tbody></table>
-              </article>
-            ))}
+            {edits.length === 0 ? <Empty>Không có thao tác sửa.</Empty> : <div className="al-list">{withDays(edits).map((x) => x.day
+              ? <div key={x.day} className="al-day">{x.day}</div>
+              : <LogRow key={x.r.id} r={x.r} who={who(x.r)} open={openId === x.r.id} onToggle={() => setOpenId(openId === x.r.id ? null : x.r.id)}
+                  summary={Object.keys(x.r.changes).map((k) => FIELDS[k] || k).join(', ')}>
+                  <table className="audit-diff"><tbody>{Object.entries(x.r.changes).map(([k, [a, b]]) => (
+                    <tr key={k}><th>{FIELDS[k] || k}</th><td className="old">{val(a)}</td><td className="arrow">→</td><td className="new">{val(b)}</td></tr>
+                  ))}</tbody></table>
+                </LogRow>)}</div>}
           </section>
           <section className="audit-col">
             <h3 className="audit-head audit-del">🗑 Lịch sử xoá <span>{dels.length}</span></h3>
-            {dels.length === 0 ? <Empty>Không có thao tác xoá.</Empty> : dels.map((r) => (
-              <article key={r.id} className="audit-item audit-item-del">
-                <div className="audit-meta"><b>{who(r)}</b><span className="muted">{fmtDateTime(r.at)}</span></div>
-                <div className="audit-obj"><span className="tag">{TABLES[r.table_name] || r.table_name}</span> {r.label || <span className="muted">(không tên)</span>}</div>
-                <details><summary className="small">Xem dữ liệu đã xoá</summary>
-                  <table className="audit-diff"><tbody>{Object.entries(r.old_row || {}).filter(([k, v]) => FIELDS[k] && v !== null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => (
+            {dels.length === 0 ? <Empty>Không có thao tác xoá.</Empty> : <div className="al-list">{withDays(dels).map((x) => x.day
+              ? <div key={x.day} className="al-day">{x.day}</div>
+              : <LogRow key={x.r.id} r={x.r} who={who(x.r)} del open={openId === x.r.id} onToggle={() => setOpenId(openId === x.r.id ? null : x.r.id)}>
+                  <table className="audit-diff"><tbody>{Object.entries(x.r.old_row || {}).filter(([k, v]) => FIELDS[k] && v !== null && v !== '' && !(Array.isArray(v) && !v.length)).map(([k, v]) => (
                     <tr key={k}><th>{FIELDS[k]}</th><td colSpan={3}>{val(v)}</td></tr>))}</tbody></table>
-                </details>
-              </article>
-            ))}
+                </LogRow>)}</div>}
           </section>
         </div>
       )}
       {rows && rows.length >= limit * 2 && <div className="load-more"><button className="btn btn-sm" onClick={() => setLimit(limit + 300)}>Tải thêm</button></div>}
+    </div>
+  )
+}
+
+const hm = (v) => new Date(v).toLocaleTimeString('vi-VN', { hour: '2-digit', minute: '2-digit' })
+const dayKey = (v) => new Date(v).toLocaleDateString('vi-VN', { weekday: 'long', day: '2-digit', month: '2-digit', year: 'numeric' })
+// chèn dòng tiêu đề ngày giữa các bản ghi
+function withDays(list) {
+  const out = []; let last = ''
+  for (const r of list) { const d = dayKey(r.at); if (d !== last) { out.push({ day: d }); last = d } out.push({ r }) }
+  return out
+}
+
+// Một dòng nhật ký gọn: giờ · người · đối tượng · bản ghi · (trường đã sửa) — bấm để xem chi tiết
+function LogRow({ r, who, summary, del, open, onToggle, children }) {
+  return (
+    <div className={`al-row ${open ? 'open' : ''} ${del ? 'al-del' : ''}`}>
+      <button className="al-line" onClick={onToggle} title="Bấm để xem chi tiết">
+        <span className="al-time">{hm(r.at)}</span>
+        <span className="al-who">{who}</span>
+        <span className="al-obj">{TABLES[r.table_name] || r.table_name}</span>
+        <span className="al-label">{r.label || '(không tên)'}</span>
+        {summary && <span className="al-fields">{summary}</span>}
+        <span className="al-caret">{open ? '▾' : '▸'}</span>
+      </button>
+      {open && <div className="al-detail">{children}</div>}
     </div>
   )
 }
