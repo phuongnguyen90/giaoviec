@@ -130,14 +130,14 @@ function ExamPanel({ items, me, mine, onOpen }) {
     <div role="button" tabIndex={0} className={`er-row ${!x.done && x.diff >= 0 ? 'er-up' : ''} ${!x.done && x.diff <= 1 && x.diff >= 0 ? 'er-hot' : ''} ${x.done ? 'er-done' : ''} ${x.diff < 0 && !x.done && kind(x.t.title) !== 'Coi thi' ? 'er-late' : ''} ${passed(x) ? 'er-done' : ''}`} onClick={() => onOpen(x.t.id)}>
       <span className="er-when">{x.done ? '✓' : x.diff < 0 ? (kind(x.t.title) === 'Coi thi' ? 'Đã qua' : 'Quá hạn') : when(x.diff)}</span>
       <span className={`role-tag rt-${{ 'Coi thi': 'coi', 'Ra đề': 'de', 'Phản biện đề': 'pb' }[kind(x.t.title)] || 'coi'}`}>{kind(x.t.title)}</span>
-      <span className="er-title">{!x.done && x.diff >= 0 && <span className="er-imp" title="Quan trọng">❗</span>}{x.t.title.slice(kind(x.t.title).length + 1).trim()}</span>
-      {x.t.document_id && <button type="button" className="er-doc" title="Xem lịch thi (cả tệp)" onClick={(e) => { e.stopPropagation(); setDocId(x.t.document_id) }}>📄</button>}
+      <span className="er-title">{!x.done && x.diff >= 0 && <span className="er-imp" title="Quan trọng" />}{x.t.title.slice(kind(x.t.title).length + 1).trim()}</span>
+      {x.t.document_id && <button type="button" className="er-doc" title="Xem lịch thi (cả tệp)" onClick={(e) => { e.stopPropagation(); setDocId(x.t.document_id) }}><Icon name="eye" size={13} /></button>}
     </div>
   )
   return (
     <aside className="exam-remind">
       {docId && <DocViewer docId={docId} onClose={() => setDocId(null)} />}
-      <div className="er-head">❗📅 Lịch thi {mine ? 'của tôi' : 'đã giao'} <span className="muted small">· {todo.length} sắp tới</span></div>
+      <div className="er-head"><span className="er-ic"><Icon name="exam" size={15} /></span>Lịch thi {mine ? 'của tôi' : 'đã giao'} <span className="muted small">· {todo.length} sắp tới</span></div>
       {late.map((x) => <Row key={x.t.id} x={x} />)}
       {todo.map((x) => <Row key={x.t.id} x={x} />)}
       {!todo.length && !late.length && <div className="muted small" style={{ padding: 6 }}>Không còn lịch nào sắp tới.</div>}

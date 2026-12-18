@@ -113,12 +113,12 @@ export default function Documents() {
                 const unread = d.recipients.includes(me.id) && !mineRead
                 const isOwner = d.created_by === me.id || me.is_admin
                 return (
-                  <div key={d.id} className={`trow ${unread ? 's-soon' : ''}`} onClick={() => setOpen(d)} role="button" tabIndex={0}>
+                  <div key={d.id} className={`trow ${unread ? 'doc-unread' : 'doc-read'}`} onClick={() => setOpen(d)} role="button" tabIndex={0}>
                     <div className="trow-bar" />
                     <div className="trow-main">
-                      <div className="trow-title" title={d.summary}>{unread && <span className="tag tag-role blink" style={{ marginRight: 6 }}>Mới</span>}{d.summary}</div>
+                      <div className="trow-title" title={d.summary}>{unread && <span className="unread-pill">Chưa đọc</span>}{d.summary}</div>
                       <div className="trow-meta">
-                        {d.audience?.includes('exam') ? <span className="tag tag-exam blink">❗ Lịch thi</span> : <span className="tag">{d.doc_type || 'Văn bản'}</span>}
+                        {d.audience?.includes('exam') ? <span className="tag tag-exam"><span className="imp-dot" />Lịch thi</span> : <span className="tag">{d.doc_type || 'Văn bản'}</span>}
                         {d.number && <span>Số {d.number}</span>}
                         <span className="tm-hide">{d.issuer}</span>
                         {d.require_ack && <span className="tag tag-role">Cần xác nhận</span>}
@@ -128,7 +128,7 @@ export default function Documents() {
                     <div className="trow-due"><span>{dmy(d.issued_date) || fmtDate(d.created_at)}</span>
                       {d.due_date && <span className="due-rel amber">Hạn {dmy(d.due_date)}</span>}</div>
                     <div className="trow-prog small muted">{isOwner || manager ? `Đã đọc ${rr.length}/${d.recipients.length}` : mineRead?.acknowledged_at ? '✓ Đã xác nhận' : mineRead ? 'Đã đọc' : ''}</div>
-                    <div className="trow-act">{d.file_path ? '📄' : d.external_url ? '🔗' : ''}</div>
+                    <div className="trow-act doc-ic">{(d.file_path || d.external_url) && <Icon name="eye" size={16} />}</div>
                   </div>
                 )
               })}
