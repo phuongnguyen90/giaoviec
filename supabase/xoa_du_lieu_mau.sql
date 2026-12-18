@@ -3,6 +3,7 @@ delete from public.tasks where title like '[Mẫu]%' or title like 'Coi thi: [M�
 delete from public.documents where summary like '[Mẫu]%';
 delete from public.minutes where title like '[Mẫu]%';
 delete from public.leave_requests where course like '[Mẫu]%';
+do $$ begin if to_regclass('public.exam_rounds') is not null then delete from public.exam_rounds where title like '[Mẫu]%'; end if; end $$;
 
 -- Hội thảo mẫu và 2 tài khoản mẫu ngoài khoa
 do $$ begin
