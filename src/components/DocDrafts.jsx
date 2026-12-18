@@ -172,17 +172,27 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
               <div className="seg-sm">{MODES.map(([k, l]) => <button key={k} className={it.mode === k ? 'on' : ''} onClick={() => upd(d.key, { mode: k })}>{l}</button>)}</div>
               <button className="link danger" onClick={() => remove(d.key)}>bỏ</button>
             </div>
-            <div className="draft-grid">
-              <select className="input input-sm" value={it.doc_type} onChange={(e) => { upd(d.key, { doc_type: e.target.value }); if (it.unit) loadPeek(it.unit, e.target.value) }}>
-                <option value="">Loại…</option>{DOC_TYPES.map((t) => <option key={t}>{t}</option>)}
-              </select>
-              {it.unit
-                ? <div className="input input-sm auto-no" title="Số do hệ thống tự cấp theo thứ tự trong năm khi phát hành">Số tự cấp: <b>{peek[`${it.unit}|${it.doc_type}`] || '…'}</b></div>
-                : <input className="input input-sm no-cap" placeholder="Số hiệu" value={it.number} onChange={(e) => upd(d.key, { number: e.target.value })} />}
-              <input className="input input-sm" type="date" value={it.issued_date} onChange={(e) => upd(d.key, { issued_date: e.target.value })} title="Ngày ban hành" />
-              <input className="input input-sm" placeholder="Cơ quan ban hành" value={it.issuer} onChange={(e) => upd(d.key, { issuer: e.target.value })} />
+            <label className="sum-box">
+              <span className="sum-label">{it.mode === 'task' ? 'Nội dung văn bản — cũng là tên công việc' : 'Nội dung văn bản (về việc gì)'}</span>
+              <textarea className="input sum-input" rows={2} placeholder="Ví dụ: Nộp đề cương chi tiết học phần học kỳ II" value={it.summary} onChange={(e) => upd(d.key, { summary: e.target.value })} />
+            </label>
+            <div className="meta-line">
+              {it.showMeta ? (
+                <div className="draft-grid">
+                  <select className="input input-sm" value={it.doc_type} onChange={(e) => upd(d.key, { doc_type: e.target.value })}>
+                    <option value="">Loại…</option>{DOC_TYPES.map((t) => <option key={t}>{t}</option>)}
+                  </select>
+                  <input className="input input-sm no-cap" placeholder="Số hiệu" value={it.number} onChange={(e) => upd(d.key, { number: e.target.value })} />
+                  <input className="input input-sm" type="date" value={it.issued_date} onChange={(e) => upd(d.key, { issued_date: e.target.value })} title="Ngày ban hành" />
+                  <input className="input input-sm" placeholder="Cơ quan ban hành" value={it.issuer} onChange={(e) => upd(d.key, { issuer: e.target.value })} />
+                </div>
+              ) : (
+                <button type="button" className="meta-sum" onClick={() => upd(d.key, { showMeta: true })} title="Thông tin tự đọc từ văn bản — bấm để sửa">
+                  {[it.doc_type, it.number && 'Số ' + it.number, it.issued_date && it.issued_date.split('-').reverse().join('/'), it.issuer].filter(Boolean).join(' · ') || 'Chưa có số hiệu, ngày…'}
+                  <span className="meta-edit">✎ sửa</span>
+                </button>
+              )}
             </div>
-            <input className="input input-sm" style={{ marginTop: 6 }} placeholder={it.mode === 'task' ? 'Trích yếu — cũng là tên công việc' : 'Trích yếu (về việc…)'} value={it.summary} onChange={(e) => upd(d.key, { summary: e.target.value })} />
             {d.link && <input className="input input-sm no-cap" style={{ marginTop: 6 }} placeholder="Dán đường liên kết tới văn bản" value={it.external_url} onChange={(e) => upd(d.key, { external_url: e.target.value })} />}
 
             {it.mode !== 'exam' && (it.deadline_hint
