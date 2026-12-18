@@ -9,6 +9,7 @@ import { DOC_TYPES, extractPdfMeta, sha256 } from '../lib/pdfmeta'
 import { canAssign, displayName, fmtDate, fmtDateTime, fmtSize } from '../lib/utils'
 import { exportXlsx, stamp } from '../lib/excel'
 import Archive from '../components/Archive'
+import { InlineFile, viewerUrl } from '../components/FileView'
 
 const PAGE = 40
 const DOCS = 'docs'
@@ -117,7 +118,7 @@ export default function Documents() {
                     <div className="trow-main">
                       <div className="trow-title" title={d.summary}>{unread && <span className="tag tag-role blink" style={{ marginRight: 6 }}>Mới</span>}{d.summary}</div>
                       <div className="trow-meta">
-                        <span className="tag">{d.doc_type || 'Văn bản'}</span>
+                        {d.audience?.includes('exam') ? <span className="tag tag-exam blink">❗ Lịch thi</span> : <span className="tag">{d.doc_type || 'Văn bản'}</span>}
                         {d.number && <span>Số {d.number}</span>}
                         <span className="tm-hide">{d.issuer}</span>
                         {d.require_ack && <span className="tag tag-role">Cần xác nhận</span>}
@@ -158,9 +159,9 @@ function DocDetail({ doc, reads, onClose, onChanged }) {
 
   const openFile = async (download) => {
     if (doc.file_path) {
-      const { data, error } = await supabase.storage.from(DOCS).createSignedUrl(doc.file_path, 600, download ? { download: doc.file_name || true } : undefined)
+      const { data, error } = await supabase.storage.from(DOCS).createSignedUrl(doc.file_path, 3600, download ? { download: doc.file_name || true } : undefined)
       if (error) return notify(error.message, 'err')
-      window.open(data.signedUrl, '_blank', 'noopener')
+      window.open(download ? data.signedUrl : viewerUrl(data.signedUrl, doc.file_name), '_blank', 'noopener')
     } else if (doc.external_url) window.open(doc.external_url, '_blank', 'noopener')
   }
   const ack = async () => { await supabase.rpc('doc_mark_read', { p_doc: doc.id, p_ack: true }); notify('Đã xác nhận'); onChanged(); onClose() }
@@ -184,7 +185,7 @@ function DocDetail({ doc, reads, onClose, onChanged }) {
         {doc.due_date && <div><span className="muted">Hạn xử lý:</span> <b className="text-amber">{dmy(doc.due_date)}</b></div>}
       </div>
       <div className="row-gap" style={{ marginTop: 12 }}>
-        {(doc.file_path || doc.external_url) && <button className="btn btn-primary btn-sm" onClick={() => openFile(false)}>{doc.file_path ? 'Mở văn bản' : 'Mở liên kết'}</button>}
+        {(doc.file_path || doc.external_url) && <button className="btn btn-primary btn-sm" onClick={() => openFile(false)}>{doc.file_path ? 'Mở trong tab mới' : 'Mở liên kết'}</button>}
         {doc.file_path && <button className="btn btn-sm" onClick={() => openFile(true)}>Tải về</button>}
         {doc.archived_at && <span className="tag">Tệp đã chuyển sang lưu trữ năm{doc.external_url ? '' : ' — liên hệ Quản trị'}</span>}
         {isRecipient && doc.require_ack && !mine?.acknowledged_at && <button className="btn btn-gold btn-sm pulse-amber" onClick={ack}>Xác nhận đã đọc</button>}
@@ -192,7 +193,8 @@ function DocDetail({ doc, reads, onClose, onChanged }) {
         <span className="spacer" />
         {canAssign(me) && <button className="btn btn-sm" onClick={() => nav(`/giao-viec?doc=${doc.id}`)}>+ Giao việc từ văn bản</button>}
       </div>
-      {doc.excerpt && <details style={{ marginTop: 12 }}><summary className="small muted">Nội dung trích (trang đầu)</summary><div className="desc small">{doc.excerpt}</div></details>}
+      {doc.file_path && !doc.archived_at && <div style={{ marginTop: 10 }}><InlineFile bucket={DOCS} path={doc.file_path} name={doc.file_name} height="66vh" /></div>}
+      {doc.excerpt && !doc.file_path && <details style={{ marginTop: 12 }}><summary className="small muted">Nội dung trích (trang đầu)</summary><div className="desc small">{doc.excerpt}</div></details>}
       {isOwner && (
         <>
           <h4 className="section-title">Đã đọc {reads.length}/{doc.recipients.length}{doc.require_ack && ` · Đã xác nhận ${reads.filter((r) => r.acknowledged_at).length}`}</h4>

@@ -4,6 +4,7 @@ import { useApp } from '../lib/store'
 import { Empty } from '../components/ui'
 import { TaskGroups } from '../components/TaskList'
 import TaskDetail from '../components/TaskDetail'
+import { DocViewer } from '../components/FileView'
 import Icon from '../components/Icons'
 import { ROLES } from '../lib/constants'
 import { assigneeStatus, canAssign, normalize, taskStatus, personStatus } from '../lib/utils'
@@ -113,6 +114,7 @@ export const REMIND_RE = /^(Coi thi|Ra đề|Phản biện đề):/
 // Cột riêng: lịch coi thi, ra đề, phản biện đề — không lẫn vào việc chung
 function ExamPanel({ items, me, mine, onOpen }) {
   const [showDone, setShowDone] = useState(false)
+  const [docId, setDocId] = useState(null)
   const day = (d) => { const x = new Date(d); x.setHours(0, 0, 0, 0); return x.getTime() }
   const today = day(new Date())
   const doneOf = (t) => (mine ? !!t.task_assignees.find((a) => a.user_id === me.id)?.done_at : t.task_assignees.every((a) => a.done_at))
@@ -125,15 +127,17 @@ function ExamPanel({ items, me, mine, onOpen }) {
   const done = rows.filter((x) => x.done || passed(x))
   const when = (d) => (d === 0 ? 'Hôm nay' : d === 1 ? 'Ngày mai' : d <= 7 ? `${d} ngày nữa` : (() => { const x = new Date(Date.now() + d * 86400000); return `${String(x.getDate()).padStart(2, '0')}/${String(x.getMonth() + 1).padStart(2, '0')}` })())
   const Row = ({ x }) => (
-    <button type="button" className={`er-row ${!x.done && x.diff <= 1 && x.diff >= 0 ? 'er-hot' : ''} ${x.done ? 'er-done' : ''} ${x.diff < 0 && !x.done && kind(x.t.title) !== 'Coi thi' ? 'er-late' : ''} ${passed(x) ? 'er-done' : ''}`} onClick={() => onOpen(x.t.id)}>
+    <div role="button" tabIndex={0} className={`er-row ${!x.done && x.diff >= 0 ? 'er-up' : ''} ${!x.done && x.diff <= 1 && x.diff >= 0 ? 'er-hot' : ''} ${x.done ? 'er-done' : ''} ${x.diff < 0 && !x.done && kind(x.t.title) !== 'Coi thi' ? 'er-late' : ''} ${passed(x) ? 'er-done' : ''}`} onClick={() => onOpen(x.t.id)}>
       <span className="er-when">{x.done ? '✓' : x.diff < 0 ? (kind(x.t.title) === 'Coi thi' ? 'Đã qua' : 'Quá hạn') : when(x.diff)}</span>
       <span className={`role-tag rt-${{ 'Coi thi': 'coi', 'Ra đề': 'de', 'Phản biện đề': 'pb' }[kind(x.t.title)] || 'coi'}`}>{kind(x.t.title)}</span>
-      <span className="er-title">{x.t.title.slice(kind(x.t.title).length + 1).trim()}</span>
-    </button>
+      <span className="er-title">{!x.done && x.diff >= 0 && <span className="er-imp" title="Quan trọng">❗</span>}{x.t.title.slice(kind(x.t.title).length + 1).trim()}</span>
+      {x.t.document_id && <button type="button" className="er-doc" title="Xem lịch thi (cả tệp)" onClick={(e) => { e.stopPropagation(); setDocId(x.t.document_id) }}>📄</button>}
+    </div>
   )
   return (
     <aside className="exam-remind">
-      <div className="er-head">📅 Lịch thi {mine ? 'của tôi' : 'đã giao'} <span className="muted small">· {todo.length} sắp tới</span></div>
+      {docId && <DocViewer docId={docId} onClose={() => setDocId(null)} />}
+      <div className="er-head">❗📅 Lịch thi {mine ? 'của tôi' : 'đã giao'} <span className="muted small">· {todo.length} sắp tới</span></div>
       {late.map((x) => <Row key={x.t.id} x={x} />)}
       {todo.map((x) => <Row key={x.t.id} x={x} />)}
       {!todo.length && !late.length && <div className="muted small" style={{ padding: 6 }}>Không còn lịch nào sắp tới.</div>}

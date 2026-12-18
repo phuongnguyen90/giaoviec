@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import ShotPicker from './ShotPicker'
+import { DocViewer } from './FileView'
 import ReviewModal from './ReviewModal'
 import { attachToTasks, signedUrls } from '../lib/taskfiles'
 import { useNavigate } from 'react-router-dom'
@@ -25,6 +26,7 @@ export default function TaskDetail({ task, onClose }) {
   const [askOpen, setAskOpen] = useState(false)
   const [showOthers, setShowOthers] = useState(false)
   const [rvFor, setRvFor] = useState(null)
+  const [docOpen, setDocOpen] = useState(false)
   const [ask, setAsk] = useState({ date: plusDays(task?.deadline, 3), reason: '' })
   if (!task) return null
 
@@ -71,16 +73,8 @@ export default function TaskDetail({ task, onClose }) {
       </div>
       {task.description && <div className="desc">{task.description}</div>}
       <TaskFiles task={task} canAdd={isCreator} />
-      {task.document_id && (
-        <button className="btn btn-sm" style={{ marginTop: 8 }} onClick={async () => {
-          const { data: d } = await supabase.from('documents').select('file_path, external_url, file_name').eq('id', task.document_id).maybeSingle()
-          if (d?.file_path) {
-            const { data } = await supabase.storage.from('docs').createSignedUrl(d.file_path, 600)
-            if (data) window.open(data.signedUrl, '_blank', 'noopener')
-          } else if (d?.external_url) window.open(d.external_url, '_blank', 'noopener')
-          else notify('Không mở được văn bản (có thể đã chuyển lưu trữ)', 'err')
-        }}>📄 Văn bản kèm theo</button>
-      )}
+      {task.document_id && <button className="btn btn-sm" style={{ marginTop: 8 }} onClick={() => setDocOpen(true)}>📄 Xem văn bản kèm theo</button>}
+      {docOpen && <DocViewer docId={task.document_id} onClose={() => setDocOpen(false)} />}
 
       {mine && (
         <div className="panel" style={{ marginTop: 12, marginBottom: 0, padding: 12, background: 'var(--mint-25)' }}>
