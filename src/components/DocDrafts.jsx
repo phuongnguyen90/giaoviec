@@ -142,9 +142,9 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
   }
 
   return (
-    <div className="panel" style={{ padding: 12 }}>
+    <div className="panel drafts-panel">
       <div className="row-gap" style={{ marginBottom: 8 }}>
-        <b>Văn bản chờ gửi ({drafts.length})</b><span className="spacer" />
+        <b className="drafts-title">✉ Đang soạn gửi · {drafts.length} văn bản</b><span className="spacer" />
         {busy && <span className="small muted"><span className="spinner" /> {busy}</span>}
         <button className="btn btn-ghost btn-sm" onClick={() => setDrafts([])}>Bỏ tất cả</button>
         <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={publishAll}>Gửi {drafts.length} văn bản</button>
@@ -170,15 +170,6 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
               <div className="seg-sm">{MODES.map(([k, l]) => <button key={k} className={it.mode === k ? 'on' : ''} onClick={() => upd(d.key, { mode: k })}>{l}</button>)}</div>
               <button className="link danger" onClick={() => remove(d.key)}>bỏ</button>
             </div>
-            {units.length > 0 && (
-              <div className="row-gap small" style={{ marginTop: 6 }}>
-                <span className="muted">Nguồn văn bản:</span>
-                <div className="seg-sm">
-                  <button className={!it.unit ? 'on' : ''} onClick={() => upd(d.key, { unit: '' })}>Văn bản nhận (giữ số gốc)</button>
-                  {units.map((u) => <button key={u} className={it.unit === u ? 'on' : ''} onClick={() => { upd(d.key, { unit: u, issuer: ISSUING_UNITS[u].toUpperCase() }); loadPeek(u, it.doc_type) }}>{ISSUING_UNITS[u]} ban hành — tự cấp số</button>)}
-                </div>
-              </div>
-            )}
             <div className="draft-grid">
               <select className="input input-sm" value={it.doc_type} onChange={(e) => { upd(d.key, { doc_type: e.target.value }); if (it.unit) loadPeek(it.unit, e.target.value) }}>
                 <option value="">Loại…</option>{DOC_TYPES.map((t) => <option key={t}>{t}</option>)}
@@ -211,7 +202,10 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
 
             {it.mode === 'notify' && (
               <div className="row-gap" style={{ marginTop: 6 }}>
-                <label className="check small"><input type="checkbox" checked={it.require_ack} onChange={(e) => upd(d.key, { require_ack: e.target.checked })} /> Yêu cầu xác nhận đã đọc</label>
+                <button type="button" className={`ack-toggle ${it.require_ack ? 'on' : ''}`} aria-pressed={it.require_ack} onClick={() => upd(d.key, { require_ack: !it.require_ack })}>
+                  <span className="tc-box">{it.require_ack ? '✓' : ''}</span>
+                  <span><b>Yêu cầu xác nhận đã đọc</b><span className="ack-sub">{it.require_ack ? 'Có — người nhận phải bấm "Xác nhận đã đọc"' : 'Không — mở xem là được tính đã đọc'}</span></span>
+                </button>
                 <label className="inline small">Hạn xử lý <input className="input input-sm" type="date" value={it.due_date} onChange={(e) => upd(d.key, { due_date: e.target.value })} /></label>
               </div>
             )}

@@ -89,7 +89,7 @@ export default function Documents() {
       )}
       {tab === 'archive' ? <Archive /> : (
         <>
-          {manager && <DropZone onFiles={(fs) => setDrafts((d) => [...d, ...fs])} onLink={() => setDrafts((d) => [...d, { link: true, key: Math.random() }])} />}
+          {manager && <DropZone onFiles={(fs) => setDrafts((d) => [...d, ...fs])} />}
           {drafts.length > 0 && <DocDrafts drafts={drafts} setDrafts={setDrafts} onDone={load} />}
 
           <div className="toolbar">
@@ -149,7 +149,7 @@ export default function Documents() {
   )
 }
 
-function DropZone({ onFiles, onLink }) {
+function DropZone({ onFiles }) {
   const ref = useRef()
   const [over, setOver] = useState(false)
   const take = (list) => {
@@ -164,7 +164,6 @@ function DropZone({ onFiles, onLink }) {
       <div className="dz-icon">⤓</div>
       <div><b>Thả tệp văn bản vào đây</b> (PDF, Excel… được nhiều tệp cùng lúc) hoặc bấm để chọn</div>
       <div className="small muted">Tự đọc số hiệu, ngày, loại, trích yếu · Chọn: Chỉ thông báo / Kèm giao việc / Lịch coi thi (tự giao cho cán bộ có tên trong lịch)</div>
-      <button type="button" className="link small" onClick={(e) => { e.stopPropagation(); onLink() }}>Hoặc chỉ dán đường liên kết (Google Drive, email…) — không tốn dung lượng</button>
     </div>
   )
 }
