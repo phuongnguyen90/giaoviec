@@ -173,14 +173,16 @@ export default function TaskForm({ embedded }) {
         </div>
       </section>
 
+      <div className="tf-pair">
       <label className="field"><span>Mô tả / yêu cầu <span className="muted small" style={{ fontWeight: 400 }}>(tuỳ chọn)</span></span>
-        <textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
+        <textarea className="input" rows={2} value={description} onChange={(e) => setDescription(e.target.value)}
           placeholder="Nội dung, biểu mẫu, nơi nộp…" />
       </label>
 
-      <div className="field"><span>Ảnh chụp màn hình / tệp đính kèm <span className="muted small" style={{ fontWeight: 400 }}>(tuỳ chọn)</span></span>
+      <div className="field"><span>Tệp / ảnh đính kèm <span className="muted small" style={{ fontWeight: 400 }}>(tuỳ chọn)</span></span>
         <ShotPicker files={shots} busy={busy} onAdd={(l) => setShots((x) => [...x, ...l])} onRemove={(i) => setShots((x) => x.filter((_, j) => j !== i))} />
         {editing?.task_files?.length > 0 && <span className="muted small" style={{ fontWeight: 400 }}>Việc đang có {editing.task_files.length} tệp đính kèm — ảnh mới sẽ được thêm vào.</span>}
+      </div>
       </div>
 
       <details className="auto-box">
@@ -258,9 +260,9 @@ function MentionPicker({ profiles, selected, onAdd }) {
 // Ô chọn quan trọng: nổi bật, nhấp nháy nhẹ cho đến khi người giao chọn
 function ToggleCard({ on, onChange, icon, title, desc, state, attn, tone }) {
   return (
-    <button type="button" className={`toggle-card ${on ? 'on' : ''} ${attn ? 'attn' : ''} ${tone === 'gold' ? 'tc-gold' : ''}`} onClick={() => onChange(!on)} aria-pressed={on}>
+    <button type="button" title={desc} className={`toggle-card ${on ? 'on' : ''} ${attn ? 'attn' : ''} ${tone === 'gold' ? 'tc-gold' : ''}`} onClick={() => onChange(!on)} aria-pressed={on}>
       <span className="tc-box">{on ? '✓' : ''}</span>
-      <span className="tc-body"><span className="tc-title">{icon} {title}</span><span className="tc-desc">{desc}</span>{state && <span className={`tc-state ${on ? 'yes' : ''}`}>{state}</span>}</span>
+      <span className="tc-body"><span className="tc-title">{icon} {title}</span>{state && <span className={`tc-state ${on ? 'yes' : ''}`}>{state}</span>}</span>
     </button>
   )
 }
