@@ -22,6 +22,7 @@ export default function TaskDetail({ task, onClose }) {
   const [extFor, setExtFor] = useState(null)
   const [extDate, setExtDate] = useState('')
   const [askOpen, setAskOpen] = useState(false)
+  const [showOthers, setShowOthers] = useState(false)
   const [ask, setAsk] = useState({ date: plusDays(task?.deadline, 3), reason: '' })
   if (!task) return null
 
@@ -29,6 +30,8 @@ export default function TaskDetail({ task, onClose }) {
   const st = taskStatus(task)
   const creator = byId[task.created_by]
   const isCreator = task.created_by === me.id || me.is_admin
+  // Người được giao chỉ thấy phần của mình; danh sách mọi người chỉ hiện cho người giao (hoặc khi tự mở xem)
+  const showAll = isCreator
   const mine = task.task_assignees.find((a) => a.user_id === me.id)
   const reqs = extensions.filter((x) => x.task_id === task.id)
   const pendingReqs = reqs.filter((x) => x.status === 'pending')
@@ -58,7 +61,7 @@ export default function TaskDetail({ task, onClose }) {
         <div><span className="muted">Hạn chót chung:</span> <b>{fmtDateTime(task.deadline)}</b> <span className="muted">({relativeDeadline(task.deadline)})</span></div>
         <div><span className="muted">Ngày giao:</span> {fmtDateTime(task.created_at)}</div>
         <div><span className="muted">Minh chứng:</span> {task.requires_evidence ? 'Bắt buộc' : 'Không bắt buộc'}{task.requires_approval && <span className="tag tag-review" style={{ marginLeft: 6 }}>Cần duyệt kết quả</span>}</div>
-        <div className="detail-status"><StatusBadge status={st} /> <Progress done={pr.done} total={pr.total} /></div>
+        {(showAll || !mine) && <div className="detail-status"><StatusBadge status={st} /> <Progress done={pr.done} total={pr.total} /></div>}
       </div>
       {task.description && <div className="desc">{task.description}</div>}
       <TaskFiles task={task} canAdd={isCreator} />
@@ -110,6 +113,12 @@ export default function TaskDetail({ task, onClose }) {
         </>
       )}
 
+      {!showAll && mine && (
+        <button className="link small" style={{ marginTop: 12 }} onClick={() => setShowOthers(!showOthers)}>
+          {showOthers ? '▾ Ẩn tình hình chung' : `▸ Xem tình hình chung (${pr.done}/${pr.total} người đã xong)`}
+        </button>
+      )}
+      {(showAll || showOthers || !mine) && <>
       <div className="row-gap" style={{ marginTop: 16 }}>
         <h4 className="section-title" style={{ margin: 0 }}>Tình trạng thực hiện</h4>
         <span className="spacer" />
@@ -177,6 +186,7 @@ export default function TaskDetail({ task, onClose }) {
         </table>
       </div>
       <p className="muted small">Bộ môn: {['PPT', 'HTTT', 'KHMT'].map((d) => `${d} = ${deptName(d)}`).join(' · ')}</p>
+      </>}
 
       {isCreator && (
         <div className="modal-actions">

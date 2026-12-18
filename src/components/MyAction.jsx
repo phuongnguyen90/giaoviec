@@ -44,7 +44,7 @@ export default function MyAction({ task, compact }) {
           <span className="review-mark">⏳ Đã nộp lúc {fmtDateTime(mine.done_at)} — chờ người giao duyệt kết quả</span>
         ) : mine.done_at ? (
           <span className="done-mark">✓ Bạn đã hoàn thành lúc {fmtDateTime(mine.done_at)}</span>
-        ) : task.requires_evidence ? (
+        ) : task.requires_evidence && !returned ? (
           <span className="hint">Việc yêu cầu minh chứng — tải tệp lên sẽ tự động hoàn thành</span>
         ) : null}
         <div className="spacer" />
