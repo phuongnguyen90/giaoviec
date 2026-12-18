@@ -22,7 +22,7 @@ Phân quyền được kiểm soát ở tầng CSDL (Row Level Security), không
 
 ### Bước 1. Tạo dự án Supabase
 1. Vào https://supabase.com → **New project** (gói Free), vùng gần nhất: *Southeast Asia (Singapore)*.
-2. **SQL Editor** → **New query** → dán và chạy lần lượt `supabase/schema.sql`, rồi `supabase/migration_02_nghiday_bienban.sql` (nghỉ dạy – dạy bù, biên bản, gia hạn). Chạy lại nhiều lần vẫn an toàn.
+2. **SQL Editor** → **New query** → dán và chạy lần lượt `supabase/schema.sql`, rồi `supabase/migration_02_nghiday_bienban.sql` (nghỉ dạy – dạy bù, biên bản, gia hạn), rồi `supabase/migration_03_vanban_email.sql` (văn bản, cuộc họp, lưu trữ, email báo cáo). Chạy lại nhiều lần vẫn an toàn.
 3. **Authentication → Sign In / Providers → Email**: tắt **Confirm email** (khuyến nghị, vì máy chủ email mặc định của Supabase chỉ gửi vài email mỗi giờ). Tài khoản mới vẫn phải được Quản trị duyệt nên không lo người lạ.
 4. **Project Settings → API** (hoặc **Data API**): chép **Project URL** và khóa **anon public**.
 
@@ -74,3 +74,14 @@ src/pages/               Đăng nhập, Việc của tôi, Bảng việc, Giao v
 - Dự án Free bị tạm dừng nếu ít hoạt động CSDL trong **7 ngày** (Supabase gửi email báo trước); khi đó vào trang quản lý Supabase, chọn dự án, bấm **Resume project** — dữ liệu được giữ nguyên. Trong năm học hệ thống được dùng thường xuyên nên ít khi gặp, có thể để ý vào dịp nghỉ hè/Tết.
 - Mỗi tổ chức (organization) Free chỉ có **2 dự án hoạt động**. Nếu đã dùng đủ 2 dự án cho các website khác, tạo một organization mới cho hệ thống này.
 - Gói Free không có sao lưu tự động hằng ngày: nên định kỳ xuất CSV ở trang Thống kê, hoặc dùng **Database → Backups**/`pg_dump` khi cần lưu trữ.
+
+## Email báo cáo hoàn thành (tùy chọn)
+Khi việc hoàn thành, hệ thống gửi email cho người giao việc kèm `.zip` minh chứng (tối đa ~18 MB; lớn hơn thì gửi liên kết tải 7 ngày).
+1. Dùng một tài khoản Gmail của Khoa, bật **Xác minh 2 bước**, tạo **Mật khẩu ứng dụng** (Google Account → Security → App passwords).
+2. Vercel → Project → Settings → Environment Variables: thêm `GMAIL_USER` (địa chỉ Gmail) và `GMAIL_APP_PASSWORD` (16 ký tự), tùy chọn `APP_URL`.
+3. Redeploy. Chưa khai báo thì hệ thống vẫn chạy bình thường, chỉ không gửi email.
+
+## Lưu trữ khi dữ liệu lớn
+- Văn bản lưu theo mã băm SHA-256: cùng một tệp gửi nhiều lần chỉ chiếm dung lượng một lần; có thể chỉ dán liên kết (Drive) để không tốn dung lượng.
+- CSDL chỉ giữ thông tin văn bản và đoạn trích ngắn (≤ 2.500 ký tự) để tìm kiếm; danh sách tải theo trang 40 văn bản.
+- Quản trị → Văn bản → **Lưu trữ & dung lượng**: mỗi năm tải bản lưu trữ `.zip` (kèm danh mục Excel), cất lên Google Drive, rồi giải phóng bộ nhớ. Thông tin vẫn giữ để tra cứu, thống kê.

@@ -5,7 +5,7 @@ import { canAssign, canReviewLeave, displayName, isAcademic, roleBadges, assigne
 import Icon from './Icons'
 
 export default function Layout() {
-  const { me, byId, signOut, toast, loading, tasks, leaves, extensions } = useApp()
+  const { me, byId, signOut, toast, loading, tasks, leaves, extensions, minutes, docUnread } = useApp()
   const [open, setOpen] = useState(false)
   const manager = canAssign(me)
 
@@ -16,6 +16,8 @@ export default function Layout() {
   const toReview = leaves.filter((l) => l.status === 'pending' && canReviewLeave(me, l, byId)).length
   const toNote = isAcademic(me) ? leaves.filter((l) => l.status === 'approved' && !l.academic_seen_at).length : 0
   const leaveBadge = toReview + toNote
+  const minuteBadge = minutes.filter((m) => (m.secretary_id === me.id && m.status !== 'final' && new Date(m.meeting_at) <= new Date())
+    || (m.chair_id === me.id && m.status === 'draft')).length
 
   const groups = [
     { sec: 'Công việc', items: [
@@ -23,9 +25,12 @@ export default function Layout() {
       manager && { to: '/bang-viec', label: 'Bảng việc toàn khoa', icon: 'board' },
       manager && { to: '/giao-viec', label: 'Giao việc mới', icon: 'plus' },
     ] },
-    { sec: 'Giảng dạy & họp', items: [
+    { sec: 'Văn bản & họp', items: [
+      { to: '/van-ban', label: 'Văn bản triển khai', icon: 'doc', badge: docUnread || null, hot: docUnread > 0 },
+      { to: '/bien-ban', label: 'Họp & Biên bản', icon: 'minutes', badge: minuteBadge || null, hot: minuteBadge > 0 },
+    ] },
+    { sec: 'Giảng dạy', items: [
       { to: '/nghi-day', label: 'Nghỉ dạy – Dạy bù', icon: 'leave', badge: leaveBadge || null, hot: leaveBadge > 0 },
-      { to: '/bien-ban', label: 'Biên bản', icon: 'minutes' },
     ] },
     { sec: 'Quản lý', items: [
       manager && { to: '/thong-ke', label: 'Thống kê', icon: 'stats' },

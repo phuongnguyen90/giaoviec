@@ -2,7 +2,7 @@ import { useRef } from 'react'
 import { useNavigate, useParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { supabase } from '../lib/supabase'
-import { MINUTE_SCOPES } from '../lib/constants'
+import { MINUTE_SCOPES, MINUTE_STATUS } from '../lib/constants'
 import { displayName, safeFileName } from '../lib/utils'
 
 const UNIT = {
@@ -19,7 +19,9 @@ export default function MinuteView() {
   const paper = useRef()
   const m = minutes.find((x) => x.id === id)
   if (!m) return <div className="empty">Không tìm thấy biên bản.</div>
-  const canEdit = m.created_by === me.id || me.is_admin
+  const isChair = m.chair_id === me.id || me.is_admin
+  const isSec = m.secretary_id === me.id
+  const canEdit = isChair || (isSec && m.status !== 'final')
   const people = m.attendees.map((pid) => displayName(byId[pid])).filter(Boolean)
 
   const exportWord = () => {
@@ -48,17 +50,19 @@ td{vertical-align:top;font-size:12.5pt}p{margin:3pt 0}h5{font-size:13pt;margin:9
     <div>
       <div className="page-head no-print">
         <button className="btn btn-ghost btn-sm" onClick={() => nav('/bien-ban')}>← Danh sách</button>
+        <span className={`badge ${MINUTE_STATUS[m.status]?.cls}`}>{MINUTE_STATUS[m.status]?.label}</span>
         <span className="spacer" />
         <button className="btn btn-sm" onClick={exportWord}>Xuất Word</button>
         <button className="btn btn-sm" onClick={() => window.print()}>In / Lưu PDF</button>
-        {canEdit && <button className="btn btn-sm" onClick={() => nav(`/bien-ban/${m.id}/sua`)}>Sửa</button>}
-        {canEdit && <button className="btn btn-sm btn-danger-ghost" onClick={del}>Xóa</button>}
+        {canEdit && <button className={`btn btn-sm ${isSec && m.status !== 'final' ? 'btn-primary' : ''}`} onClick={() => nav(`/bien-ban/${m.id}/sua`)}>{isSec && !isChair ? 'Soạn biên bản' : 'Sửa / Chốt'}</button>}
+        {isChair && <button className="btn btn-sm btn-danger-ghost" onClick={del}>Xóa</button>}
       </div>
       <div className="doc-paper" ref={paper}>
         <div className="doc-head">
           <div><b>{UNIT[m.scope]}</b></div>
           <div><b>CỘNG HÒA XÃ HỘI CHỦ NGHĨA VIỆT NAM</b><b><u>Độc lập - Tự do - Hạnh phúc</u></b></div>
         </div>
+        {m.status === 'scheduled' && <div className="alert alert-info no-print" style={{ fontFamily: 'inherit', fontSize: 13 }}>Cuộc họp đã lên lịch — thư ký {m.secretary || '(chưa chỉ định)'} sẽ soạn biên bản.</div>}
         <div className="doc-title">Biên bản {m.meeting_type ? m.meeting_type.toLowerCase() : 'họp'}</div>
         <div className="doc-subtitle">V/v: {m.title}</div>
         <p>Thời gian: {hm(m.meeting_at)}, {dmy(m.meeting_at)}.</p>

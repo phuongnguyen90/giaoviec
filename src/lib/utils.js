@@ -164,3 +164,8 @@ export function monthKey(v) {
   const d = new Date(v)
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`
 }
+
+// Người được chủ trì cuộc họp
+export function canChair(me) {
+  return Boolean(me?.active && (me.is_dean || me.is_head || me.is_union_chair || me.is_youth_secretary || me.is_admin))
+}

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { useNavigate, useParams } from 'react-router-dom'
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { QUICK_GROUPS } from '../lib/constants'
@@ -27,9 +27,28 @@ export default function TaskForm() {
   const [assignedAs, setAssignedAs] = useState(roles.find((r) => r !== 'admin') || roles[0])
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
+  const [reportMode, setReportMode] = useState('all')
+  const [doc, setDoc] = useState(null)
+  const [params] = useSearchParams()
+
+  // Giao việc từ văn bản: điền sẵn tiêu đề, mô tả, hạn
+  useEffect(() => {
+    const docId = params.get('doc') || editing?.document_id
+    if (!docId) return
+    supabase.from('documents').select('*').eq('id', docId).maybeSingle().then(({ data }) => {
+      if (!data) return
+      setDoc(data)
+      if (!editing) {
+        setTitle(`Triển khai ${data.doc_type ? data.doc_type.toLowerCase() + ' ' : ''}${data.number ? 'số ' + data.number + ': ' : ''}${data.summary}`.slice(0, 200))
+        setDescription(`Theo ${data.doc_type || 'văn bản'} ${data.number || ''}${data.issuer ? ' của ' + data.issuer : ''}. Xem văn bản kèm theo.`)
+        if (data.due_date) setDeadline(toLocalInput(data.due_date + 'T17:00:00'))
+      }
+    })
+  }, [params, editing?.id]) // eslint-disable-line
 
   useEffect(() => {
     if (editing) {
+      setReportMode(editing.report_mode || 'all')
       setTitle(editing.title)
       setDescription(editing.description || '')
       setDeadline(toLocalInput(editing.deadline))
@@ -62,9 +81,14 @@ export default function TaskForm() {
       p_title: title, p_description: description, p_deadline: dl.toISOString(),
       p_requires_evidence: requiresEvidence, p_assigned_as: assignedAs, p_assignees: selected,
     }
-    const { error } = editing
+    const res = editing
       ? await supabase.rpc('update_task', { p_id: editing.id, ...args })
       : await supabase.rpc('create_task', args)
+    const error = res.error
+    if (!error) {
+      const tid = editing ? editing.id : res.data
+      await supabase.rpc('task_set_extra', { p_id: tid, p_report_mode: reportMode, p_document: doc?.id || null })
+    }
     setBusy(false)
     if (error) return notify(error.message, 'err')
     notify(editing ? 'Đã cập nhật việc' : `Đã giao việc cho ${selected.length} người`)
@@ -108,6 +132,20 @@ export default function TaskForm() {
             Bắt buộc tải minh chứng</label>
           <span className="muted small">{requiresEvidence ? 'Tải tệp lên sẽ tự động đánh dấu xong' : 'Người thực hiện tự đánh dấu xong'}</span>
         </label>
+      </div>
+      <div className="grid-2">
+        <label className="field">Email báo cáo cho tôi khi hoàn thành (kèm .zip minh chứng)
+          <select className="input" value={reportMode} onChange={(e) => setReportMode(e.target.value)}>
+            <option value="all">Khi tất cả đã hoàn thành</option>
+            <option value="each">Mỗi khi một người hoàn thành</option>
+            <option value="none">Không gửi email</option>
+          </select>
+        </label>
+        <div className="field">Văn bản kèm theo
+          {doc ? <div className="row-gap"><span className="tag tag-role">{doc.doc_type} {doc.number}</span><span className="small">{doc.summary.slice(0, 80)}</span>
+            <button type="button" className="link danger" onClick={() => setDoc(null)}>bỏ</button></div>
+            : <span className="muted small" style={{ fontWeight: 400 }}>Không có — có thể giao việc trực tiếp từ một văn bản ở tab Văn bản</span>}
+        </div>
       </div>
 
       <div className="field">

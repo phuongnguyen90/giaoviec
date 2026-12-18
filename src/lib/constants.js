@@ -75,3 +75,9 @@ export const MINUTE_SCOPES = {
   other: 'Khác',
 }
 export const MEETING_TYPES = ['Họp định kỳ', 'Họp đột xuất', 'Sinh hoạt chuyên môn', 'Hội nghị', 'Xét duyệt / Nghiệm thu', 'Khác']
+
+export const MINUTE_STATUS = {
+  scheduled: { label: 'Đã lên lịch', cls: 'st-ok' },
+  draft: { label: 'Đang soạn biên bản', cls: 'st-soon' },
+  final: { label: 'Đã chốt biên bản', cls: 'st-done' },
+}

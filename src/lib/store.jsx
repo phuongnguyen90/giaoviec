@@ -13,6 +13,7 @@ export function AppProvider({ children }) {
   const [leaves, setLeaves] = useState([])
   const [minutes, setMinutes] = useState([])
   const [extensions, setExtensions] = useState([])
+  const [docUnread, setDocUnread] = useState(0)
   const [loading, setLoading] = useState(false)
   const [toast, setToast] = useState(null)
 
@@ -46,6 +47,7 @@ export function AppProvider({ children }) {
         supabase.from('extension_requests').select('*').order('created_at', { ascending: false }),
       ])
       setExtensions(x.data || [])
+      supabase.rpc('doc_unread_count').then(({ data }) => setDocUnread(data || 0))
       setLeaves(l.data || [])
       setMinutes(m.data || [])
       if (p.error) notify(p.error.message, 'err')
@@ -71,14 +73,25 @@ export function AppProvider({ children }) {
   const activeProfiles = useMemo(() => profiles.filter((p) => p.active), [profiles])
 
   // ---- Thao tác ----
+  // Gửi email báo cáo cho người giao việc (máy chủ tự kiểm tra điều kiện, chỉ gửi một lần)
+  const reportDone = useCallback((taskId) => {
+    if (!session?.access_token) return
+    fetch('/api/report-done', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${session.access_token}` },
+      body: JSON.stringify({ task_id: taskId }),
+    }).then((r) => r.json()).then((j) => { if (j?.sent) notify('Đã gửi email báo cáo cho người giao việc') }).catch(() => {})
+  }, [session, notify])
+
   const setDone = useCallback(async (taskId, done) => {
     const { error } = await supabase.from('task_assignees')
       .update({ done_at: done ? new Date().toISOString() : null })
       .eq('task_id', taskId).eq('user_id', session.user.id)
     if (error) return notify(error.message, 'err')
     notify(done ? 'Đã đánh dấu hoàn thành' : 'Đã bỏ đánh dấu hoàn thành')
+    if (done) reportDone(taskId)
     loadAll()
-  }, [session, loadAll, notify])
+  }, [session, loadAll, notify, reportDone])
 
   const saveNote = useCallback(async (taskId, note) => {
     const { error } = await supabase.from('task_assignees').update({ note })
@@ -103,8 +116,9 @@ export function AppProvider({ children }) {
       }
     }
     notify('Đã tải minh chứng — việc được tự động đánh dấu hoàn thành')
+    reportDone(taskId)
     loadAll()
-  }, [session, loadAll, notify])
+  }, [session, loadAll, notify, reportDone])
 
   const deleteEvidence = useCallback(async (ev) => {
     const { error } = await supabase.from('evidences').delete().eq('id', ev.id)
@@ -115,6 +129,7 @@ export function AppProvider({ children }) {
   }, [loadAll, notify])
 
   const openEvidence = useCallback(async (ev) => {
+    if (ev.archived_at) return notify('Tệp đã được chuyển sang bản lưu trữ năm (liên hệ Quản trị)', 'err')
     const { data, error } = await supabase.storage.from(BUCKET).createSignedUrl(ev.path, 300, { download: ev.name })
     if (error) return notify(error.message, 'err')
     window.open(data.signedUrl, '_blank', 'noopener')
@@ -130,7 +145,7 @@ export function AppProvider({ children }) {
   }, [loadAll, notify])
 
   const value = {
-    session, me, profiles, activeProfiles, byId, tasks, leaves, minutes, extensions, loading, toast,
+    session, me, profiles, activeProfiles, byId, tasks, leaves, minutes, extensions, docUnread, setDocUnread, loading, toast,
     reload: loadAll, notify, setDone, saveNote, uploadEvidence, deleteEvidence, openEvidence, deleteTask,
     signOut: () => supabase.auth.signOut(),
   }

@@ -1,5 +1,5 @@
 import { exportXlsx, stamp } from './excel'
-import { LEAVE_STATUS, MAKEUP_STATUS, MINUTE_SCOPES, STATUS } from './constants'
+import { LEAVE_STATUS, MAKEUP_STATUS, MINUTE_SCOPES, MINUTE_STATUS, STATUS } from './constants'
 import { assigneeStatus, deptName, displayName, fmtDate, fmtDateTime, progress, roleName, taskStatus, personStatus } from './utils'
 
 const yn = (b) => (b ? 'Có' : 'Không')
@@ -37,9 +37,9 @@ export function exportLeaves(leaves, byId, name = 'nghi-day-day-bu') {
 
 export function exportMinutes(list, byId, name = 'bien-ban') {
   const rows = [['STT', 'Cấp họp', 'Loại cuộc họp', 'Tiêu đề', 'Bắt đầu', 'Kết thúc', 'Địa điểm', 'Chủ trì', 'Thư ký',
-    'Số người tham dự', 'Thành phần tham dự', 'Khách mời', 'Vắng', 'Nội dung chương trình', 'Diễn biến', 'Kết luận', 'Người lập']]
+    'Số người tham dự', 'Thành phần tham dự', 'Khách mời', 'Vắng', 'Nội dung chương trình', 'Diễn biến', 'Kết luận', 'Trạng thái']]
   list.forEach((m, i) => rows.push([i + 1, MINUTE_SCOPES[m.scope], m.meeting_type, m.title, fmtDateTime(m.meeting_at), fmtDateTime(m.ended_at),
     m.location, m.chair, m.secretary, m.attendees.length, m.attendees.map((id) => displayName(byId[id])).join(', '),
-    m.guests, m.absent, m.agenda, m.content, m.conclusions, displayName(byId[m.created_by])]))
+    m.guests, m.absent, m.agenda, m.content, m.conclusions, MINUTE_STATUS[m.status]?.label || '']))
   return exportXlsx(`${name}_${stamp()}`, [{ name: 'Biên bản', rows }])
 }

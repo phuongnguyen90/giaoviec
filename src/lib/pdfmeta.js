@@ -1,0 +1,123 @@
+// Đọc nhanh trang đầu của văn bản hành chính (PDF có lớp chữ) để điền sẵn thông tin.
+// PDF scan (ảnh) không có lớp chữ: chỉ lấy được tên tệp, người dùng tự điền.
+
+export const DOC_TYPES = ['Công văn', 'Quyết định', 'Kế hoạch', 'Thông báo', 'Hướng dẫn', 'Giấy mời', 'Báo cáo',
+  'Tờ trình', 'Chỉ thị', 'Nghị quyết', 'Quy định', 'Quy chế', 'Chương trình', 'Biên bản', 'Thông tư', 'Nghị định', 'Khác']
+
+let pdfjsPromise
+async function loadPdfjs() {
+  if (!pdfjsPromise) {
+    pdfjsPromise = Promise.all([
+      import('pdfjs-dist'),
+      import('pdfjs-dist/build/pdf.worker.min.mjs?url'),
+    ]).then(([lib, worker]) => {
+      lib.GlobalWorkerOptions.workerSrc = worker.default
+      return lib
+    })
+  }
+  return pdfjsPromise
+}
+
+// Ghép các mẩu chữ thành dòng; khoảng trống lớn giữa hai mẩu => tách cột
+async function pageLines(page) {
+  const tc = await page.getTextContent()
+  const rows = new Map()
+  for (const it of tc.items) {
+    if (!it.str || !it.str.trim()) continue
+    const y = Math.round(it.transform[5] / 3) * 3
+    const x = it.transform[4]
+    if (!rows.has(y)) rows.set(y, [])
+    rows.get(y).push({ x, w: it.width || 0, s: it.str })
+  }
+  const out = []
+  for (const y of [...rows.keys()].sort((a, b) => b - a)) {
+    const items = rows.get(y).sort((a, b) => a.x - b.x)
+    let segs = [[items[0]]]
+    for (let i = 1; i < items.length; i++) {
+      const prev = items[i - 1]
+      const gap = items[i].x - (prev.x + prev.w)
+      if (gap > 40) segs.push([items[i]]); else segs[segs.length - 1].push(items[i])
+    }
+    for (const seg of segs) out.push(seg.map((s) => s.s).join(' ').replace(/\s+/g, ' ').trim())
+  }
+  return out.filter(Boolean)
+}
+
+const isUpper = (s) => s === s.toUpperCase() && /[A-ZÀ-Ỹ]/.test(s)
+
+export function parseMeta(lines, fileName = '') {
+  const text = lines.join('\n')
+  const meta = { doc_type: '', number: '', issued_date: '', issuer: '', summary: '' }
+
+  const num = text.match(/Số\s*[:.]?\s*([0-9]{1,6}\s*[/-]\s*[^\s,;]*)/i)
+  if (num) meta.number = num[1].replace(/\s+/g, '').replace(/[.,;]+$/, '')
+
+  const d = text.match(/ngày\s*(\d{1,2})\s*tháng\s*(\d{1,2})\s*năm\s*(\d{4})/i)
+  if (d) meta.issued_date = `${d[3]}-${d[2].padStart(2, '0')}-${d[1].padStart(2, '0')}`
+
+  // Loại văn bản: dòng in hoa trùng tên loại
+  let typeIdx = -1
+  for (let i = 0; i < Math.min(lines.length, 40); i++) {
+    const l = lines[i].trim()
+    const hit = DOC_TYPES.find((t) => l.toUpperCase() === t.toUpperCase() || l.toUpperCase().startsWith(t.toUpperCase() + ' '))
+    if (hit && isUpper(l)) { meta.doc_type = hit; typeIdx = i; break }
+  }
+
+  // Trích yếu: sau tên loại, hoặc dòng V/v
+  if (typeIdx >= 0) {
+    const tail = lines[typeIdx].slice(meta.doc_type.length).trim()
+    const parts = tail ? [tail] : []
+    for (let i = typeIdx + 1; i < Math.min(lines.length, typeIdx + 4); i++) {
+      const l = lines[i]
+      if (/^(Căn cứ|Kính gửi|HIỆU TRƯỞNG|GIÁM ĐỐC|TRƯỞNG|Thực hiện|Theo)/i.test(l) || /^-+$/.test(l)) break
+      parts.push(l)
+      if (parts.join(' ').length > 160) break
+    }
+    meta.summary = parts.join(' ').replace(/^(Về việc|V\/v)\s*:?\s*/i, '')
+  }
+  if (!meta.summary) {
+    const vv = lines.find((l) => /^V\/v|^Về việc/i.test(l))
+    if (vv) {
+      const i = lines.indexOf(vv)
+      meta.summary = (vv + ' ' + (lines[i + 1] && !/Kính gửi/i.test(lines[i + 1]) ? lines[i + 1] : '')).replace(/^(V\/v|Về việc)\s*:?\s*/i, '').trim()
+      if (!meta.doc_type) meta.doc_type = 'Công văn'
+    }
+  }
+
+  // Cơ quan ban hành: dòng in hoa ở đầu trang, bỏ quốc hiệu
+  const head = []
+  for (const l of lines.slice(0, 12)) {
+    if (/^Số\s*[:.]/i.test(l) || /ngày\s*\d/i.test(l) || DOC_TYPES.some((t) => l.toUpperCase().startsWith(t.toUpperCase()))) break
+    const s = l.split(/CỘNG HÒA|CỘNG HOÀ|Độc lập/i)[0].trim()
+    if (s && isUpper(s) && !/^-+$/.test(s) && s.length > 3) head.push(s)
+  }
+  meta.issuer = head.slice(-1)[0] || ''
+  if (head.length > 1 && head[head.length - 1].length < 12) meta.issuer = head.slice(-2).join(' ')
+
+  if (!meta.summary) meta.summary = fileName.replace(/\.[^.]+$/, '').replace(/[_-]+/g, ' ').trim()
+  meta.summary = meta.summary.replace(/\s+/g, ' ').slice(0, 400)
+  meta.excerpt = text.slice(0, 2500)
+  return meta
+}
+
+export async function extractPdfMeta(file) {
+  try {
+    const pdfjs = await loadPdfjs()
+    const buf = await file.arrayBuffer()
+    const doc = await pdfjs.getDocument({ data: buf }).promise
+    const lines = []
+    for (let p = 1; p <= Math.min(doc.numPages, 2); p++) lines.push(...(await pageLines(await doc.getPage(p))))
+    const meta = parseMeta(lines, file.name)
+    meta.pages = doc.numPages
+    meta.scanned = lines.join('').length < 40
+    return meta
+  } catch {
+    return { ...parseMeta([], file.name), scanned: true }
+  }
+}
+
+export async function sha256(file) {
+  const buf = await file.arrayBuffer()
+  const h = await crypto.subtle.digest('SHA-256', buf)
+  return [...new Uint8Array(h)].map((b) => b.toString(16).padStart(2, '0')).join('')
+}

@@ -410,3 +410,16 @@ section .table { background: var(--surface); border: 1px solid var(--line); bord
   .doc-paper { box-shadow: none; border: none; padding: 0; max-width: none; }
   body, :root { background: #fff; }
 }
+
+/* ---------------- Văn bản ---------------- */
+.dropzone { border: 2px dashed var(--mint-300); background: linear-gradient(135deg, var(--mint-25), #fff); border-radius: var(--radius);
+  padding: 18px; text-align: center; cursor: pointer; margin-bottom: 14px; display: flex; flex-direction: column; gap: 4px; align-items: center; transition: .15s; }
+.dropzone:hover, .dropzone.over { border-color: var(--primary); background: var(--mint-50); }
+.dz-icon { width: 40px; height: 40px; border-radius: 12px; display: grid; place-items: center; background: var(--primary-700); color: #fff; font-size: 20px; margin-bottom: 4px; }
+.draft { border: 1px solid var(--line); border-radius: 12px; padding: 10px; margin-top: 8px; background: #fff; }
+.draft-grid { display: grid; grid-template-columns: 140px 170px 150px 1fr; gap: 6px; margin-top: 6px; }
+details summary { cursor: pointer; }
+@media (max-width: 860px) {
+  .draft-grid { grid-template-columns: 1fr 1fr; }
+  .dropzone { padding: 14px 10px; }
+}
