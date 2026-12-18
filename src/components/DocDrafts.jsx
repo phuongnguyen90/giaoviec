@@ -9,7 +9,7 @@ import { parseExamFile } from '../lib/exam'
 import { displayName, fmtSize, roleName, toLocalInput, userRoles, issuableUnits, ISSUING_UNITS } from '../lib/utils'
 
 const DOCS = 'docs'
-const MODES = [['notify', 'Chỉ thông báo'], ['task', 'Kèm giao việc'], ['exam', 'Lịch coi thi']]
+const MODES = [['notify', 'Thông báo'], ['task', 'Kèm giao việc'], ['exam', 'Lịch coi thi']]
 
 function plusDays(d) { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(17, 0, 0, 0); return toLocalInput(x) }
 
@@ -53,7 +53,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
 
   function base(x) {
     return { doc_type: '', number: '', issued_date: '', issuer: '', summary: '', external_url: '', audience: ['all'], people: [],
-      require_ack: false, due_date: '', mode: 'notify', deadline: plusDays(7), requires_evidence: false, report_mode: 'all',
+      require_ack: true, due_date: '', mode: 'notify', deadline: plusDays(7), requires_evidence: false, report_mode: 'all',
       role: defRole, duration: 120, slots: [], unit: '', ...x }
   }
   const units = issuableUnits(me)
@@ -93,7 +93,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
       }
     }
     const ins = await supabase.from('documents').insert({
-      doc_type: it.doc_type || '', number: it.unit ? '' : (it.number || ''), issued_date: it.issued_date || null, issuer: it.issuer || '',
+      doc_type: it.doc_type || '', number: '', issued_date: it.issued_date || null, issuer: it.issuer || '',
       issuing_unit: it.unit || null,
       summary: it.summary.trim(), excerpt: (it.excerpt || '').slice(0, 2500), file_path, file_hash: it.hash || null, file_name, file_size,
       external_url: it.external_url || '', audience: it.mode === 'exam' ? ['exam'] : it.audience, recipients,
@@ -101,7 +101,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
     }).select('id, number').single()
     if (ins.error) { notify(ins.error.message, 'err'); return false }
     const docId = ins.data.id
-    const num = ins.data.number || it.number
+    const num = ins.data.number || ''
     if (it.unit) notify(`Đã cấp số văn bản: ${num}`)
     const ref = `${it.doc_type || 'Văn bản'}${num ? ' số ' + num : ''}`
 
@@ -182,13 +182,12 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
                   <select className="input input-sm" value={it.doc_type} onChange={(e) => upd(d.key, { doc_type: e.target.value })}>
                     <option value="">Loại…</option>{DOC_TYPES.map((t) => <option key={t}>{t}</option>)}
                   </select>
-                  <input className="input input-sm no-cap" placeholder="Số hiệu" value={it.number} onChange={(e) => upd(d.key, { number: e.target.value })} />
                   <input className="input input-sm" type="date" value={it.issued_date} onChange={(e) => upd(d.key, { issued_date: e.target.value })} title="Ngày ban hành" />
                   <input className="input input-sm" placeholder="Cơ quan ban hành" value={it.issuer} onChange={(e) => upd(d.key, { issuer: e.target.value })} />
                 </div>
               ) : (
                 <button type="button" className="meta-sum" onClick={() => upd(d.key, { showMeta: true })} title="Thông tin tự đọc từ văn bản — bấm để sửa">
-                  {[it.doc_type, it.number && 'Số ' + it.number, it.issued_date && it.issued_date.split('-').reverse().join('/'), it.issuer].filter(Boolean).join(' · ') || 'Chưa có số hiệu, ngày…'}
+                  {[it.doc_type, it.issued_date && it.issued_date.split('-').reverse().join('/'), it.issuer].filter(Boolean).join(' · ') || 'Chưa có loại, ngày ban hành…'}
                   <span className="meta-edit">✎ sửa</span>
                 </button>
               )}
@@ -217,10 +216,12 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
 
             {it.mode === 'notify' && (
               <div className="row-gap" style={{ marginTop: 6 }}>
-                <button type="button" className={`ack-toggle ${it.require_ack ? 'on' : ''}`} aria-pressed={it.require_ack} onClick={() => upd(d.key, { require_ack: !it.require_ack })}>
-                  <span className="tc-box">{it.require_ack ? '✓' : ''}</span>
-                  <span><b>Yêu cầu xác nhận đã đọc</b><span className="ack-sub">{it.require_ack ? 'Có — người nhận phải bấm "Xác nhận đã đọc"' : 'Không — mở xem là được tính đã đọc'}</span></span>
-                </button>
+                <div className={`ack-switch ${it.require_ack ? 'right' : ''}`} role="radiogroup" aria-label="Mức yêu cầu đọc">
+                  <button type="button" className={!it.require_ack ? 'on' : ''} onClick={() => upd(d.key, { require_ack: false })}>Chỉ thông báo</button>
+                  <button type="button" className={it.require_ack ? 'on' : ''} onClick={() => upd(d.key, { require_ack: true })}>✓ Bắt buộc đọc</button>
+                </div>
+                <span className="small muted">{it.require_ack ? 'Người nhận phải bấm "Xác nhận đã đọc"' : 'Mở xem là được tính đã đọc'}</span>
+                <span className="spacer" />
                 <label className="inline small">Hạn xử lý <input className={`input input-sm ${it.deadline_hint && !it.dl_touched ? 'dl-auto' : ''}`} type="date" value={it.due_date} onChange={(e) => upd(d.key, { due_date: e.target.value, dl_touched: true })} /></label>
               </div>
             )}
