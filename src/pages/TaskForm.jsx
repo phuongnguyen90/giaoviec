@@ -5,7 +5,7 @@ import { supabase } from '../lib/supabase'
 import { QUICK_GROUPS } from '../lib/constants'
 import ShotPicker from '../components/ShotPicker'
 import { attachToTasks } from '../lib/taskfiles'
-import { displayName, normalize, roleBadges, roleName, toLocalInput, userRoles, deptName } from '../lib/utils'
+import { displayName, shortName, normalize, roleBadges, roleName, toLocalInput, userRoles, deptName } from '../lib/utils'
 
 function defaultDeadline(days = 7) {
   const d = new Date()
@@ -29,6 +29,7 @@ export default function TaskForm() {
   const [requiresApproval, setRequiresApproval] = useState(false)
   const [touched, setTouched] = useState({})
   const [shots, setShots] = useState([])
+  const [showAllSel, setShowAllSel] = useState(false)
   const [assignedAs, setAssignedAs] = useState(roles.find((r) => r !== 'admin') || roles[0])
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
@@ -139,19 +140,20 @@ export default function TaskForm() {
             })}
           </div>
           <MentionPicker profiles={activeProfiles} selected={sel} onAdd={add} />
-          <div className="selected-list">
-            {selected.length === 0 && <span className="muted">Chưa chọn ai. Gõ tên để gắn thẻ từng người hoặc bấm nhóm nhanh ở trên.</span>}
-            {selected.map((pid) => {
+          <div className="selected-list sel-compact">
+            {selected.length === 0 && <span className="muted small">Chưa chọn ai — gõ tên hoặc bấm nhóm nhanh ở trên.</span>}
+            {(showAllSel ? selected : selected.slice(0, 14)).map((pid) => {
               const p = byIdLocal[pid]
               const done = editing?.task_assignees.find((a) => a.user_id === pid)?.done_at
               return (
-                <span key={pid} className={`chip chip-sel ${done ? 'chip-done' : ''}`} title={done ? 'Đã hoàn thành' : ''}>
-                  {displayName(p)}{p?.department ? ` · ${p.department}` : ''}
+                <span key={pid} className={`chip chip-sel chip-xs ${done ? 'chip-done' : ''}`} title={`${displayName(p)}${p?.department ? ' · BM ' + p.department : ''}${done ? ' — đã hoàn thành' : ''}`}>
+                  {shortName(p)}
                   <button type="button" onClick={() => remove(pid)} aria-label="Bỏ">✕</button>
                 </span>
               )
             })}
-            {selected.length > 0 && <button type="button" className="link small" onClick={() => setSelected([])}>Bỏ chọn tất cả</button>}
+            {selected.length > 14 && <button type="button" className="link small" onClick={() => setShowAllSel(!showAllSel)}>{showAllSel ? 'thu gọn' : `+${selected.length - 14} người`}</button>}
+            {selected.length > 0 && <button type="button" className="link small muted" onClick={() => setSelected([])}>bỏ chọn tất cả</button>}
           </div>
         </div>
 

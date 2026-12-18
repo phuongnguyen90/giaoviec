@@ -752,3 +752,9 @@ body { background: linear-gradient(170deg, #e9f8f1 0%, #f4fcf9 45%, #eefaf5 100%
 @media (max-width: 860px) { .rvm-prev { height: 45vh; } }
 .btn-all { background: #fff; border: 1.5px solid #8a63bd; color: #6b3fa0; font-weight: 700; }
 .btn-all:hover:not(:disabled) { background: #f3ecfb; border-color: #6b3fa0; }
+
+/* Danh sách người được chọn khi giao việc: nhỏ, gọn */
+.sel-compact { gap: 3px; padding: 5px 7px; min-height: 28px; }
+.chip-xs { font-size: 11px; padding: 0 3px 0 7px; line-height: 19px; border-radius: 99px; }
+.chip-xs button { font-size: 9px; opacity: .55; padding: 0 3px; }
+.chip-xs button:hover { opacity: 1; }
