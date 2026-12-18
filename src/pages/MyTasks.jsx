@@ -130,7 +130,10 @@ function ExamPanel({ items, me, mine, onOpen }) {
     <div role="button" tabIndex={0} className={`er-row ${!x.done && x.diff >= 0 ? 'er-up' : ''} ${!x.done && x.diff <= 1 && x.diff >= 0 ? 'er-hot' : ''} ${x.done ? 'er-done' : ''} ${x.diff < 0 && !x.done && !['Coi thi', 'Chấm thi'].includes(kind(x.t.title)) ? 'er-late' : ''} ${passed(x) ? 'er-done' : ''}`} onClick={() => onOpen(x.t.id)}>
       <span className="er-when">{!x.done && x.diff >= 0 && <span className="er-imp" title="Quan trọng" />}{x.done ? '✓' : x.diff < 0 ? (['Coi thi', 'Chấm thi'].includes(kind(x.t.title)) ? 'Đã qua' : 'Quá hạn') : when(x.diff)}</span>
       <span className={`role-tag rt-${{ 'Coi thi': 'coi', 'Chấm thi': 'cham', 'Ra đề': 'de', 'Phản biện đề': 'pb' }[kind(x.t.title)] || 'coi'}`}>{kind(x.t.title)}</span>
-      <span className="er-title">{x.t.title.slice(kind(x.t.title).length + 1).trim()}</span>
+      <span className="er-title">{(() => {
+        const parts = x.t.title.slice(kind(x.t.title).length + 1).trim().split(' – ')
+        return <><b>{parts[0]}</b>{parts.length > 1 && <span className="er-sub">{parts.slice(1).join(' · ')}</span>}</>
+      })()}</span>
       {x.t.document_id && <button type="button" className="er-doc" title="Xem lịch thi (cả tệp)" onClick={(e) => { e.stopPropagation(); setDocId(x.t.document_id) }}><Icon name="eye" size={13} /></button>}
     </div>
   )

@@ -949,3 +949,17 @@ body { background: linear-gradient(170deg, #e9f8f1 0%, #f4fcf9 45%, #eefaf5 100%
 .mt-next:hover { background: #ffeccb; }
 .mt-next-d { color: #b86a00; }
 .mt-next-t { font-weight: 700; }
+
+/* Lịch thi: thẻ 2 dòng cân đối — (thời điểm · loại · xem) / nội dung */
+.mt-split.has-exam { grid-template-columns: minmax(0, 1fr) minmax(320px, 26%); }
+.exam-remind .er-row { grid-template-columns: auto auto 1fr 26px; grid-template-areas: "when tag . doc" "title title title title"; row-gap: 3px; column-gap: 8px; padding: 7px 9px; margin-bottom: 4px; border-radius: 10px; background: #fff; border: 1px solid #ece4fd; }
+.exam-remind .er-row:hover { background: #f7f3ff; }
+.exam-remind .er-when { grid-area: when; min-width: 0; }
+.exam-remind .er-row .role-tag { grid-area: tag; justify-self: start; }
+.exam-remind .er-doc { grid-area: doc; grid-column: auto; }
+.exam-remind .er-title { grid-area: title; font-size: 13px; line-height: 1.4; }
+.exam-remind .er-title b { font-weight: 700; color: var(--ink); }
+.exam-remind .er-sub { display: block; font-size: 12px; color: var(--muted); }
+.exam-remind .er-hot .er-when { justify-content: flex-start; }
+.exam-remind .er-up { animation: none; border-color: #d9c9fb; }
+.exam-remind .er-hot { border-color: #b79cf2; box-shadow: 0 0 0 2px #efe6ff; }
