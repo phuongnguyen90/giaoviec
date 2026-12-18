@@ -65,7 +65,7 @@ function mergeRows(lines) {
   return out
 }
 
-export function analyzeInfo(text, profiles) {
+export function analyzeInfo(text, profiles, forceExam = false) {
   const raw = text.split(/\n+/).map((l) => l.replace(/\s+/g, ' ').replace(/^['"`‘’]+/, '').trim()).filter((l) => l.length > 1 && !NOISE.test(l))
   // ảnh chụp tin nhắn: một câu bị ngắt thành nhiều dòng → nối lại khi dòng sau viết thường
   const lines = []
@@ -74,7 +74,7 @@ export function analyzeInfo(text, profiles) {
     if (prev && !/[.!?:]$/.test(prev) && /^[a-zà-ỹđ0-9(]/.test(l)) lines[lines.length - 1] = prev + ' ' + l
     else lines.push(l)
   }
-  const examLike = /coi thi|lịch thi|cbct|giám thị|phòng thi/i.test(text)
+  const examLike = forceExam || /coi thi|lịch thi|cbct|giám thị|phòng thi/i.test(text)
   const slots = examLike ? parseExamText(mergeRows(raw), profiles) : []
   const people = suggestPeople(text, profiles)
   // Nội dung chính: dòng có từ khoá triển khai, nếu không thì dòng đủ dài đầu tiên

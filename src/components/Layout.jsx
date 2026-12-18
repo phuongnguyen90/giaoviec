@@ -27,7 +27,7 @@ export default function Layout() {
     { sec: 'Công việc', items: [
       { to: '/', label: 'Việc của tôi', icon: 'tasks', badge: (myPending.length + extToReview) || null, hot: myOverdue > 0 || extToReview > 0, end: true },
       { to: '/bang-viec', label: 'Bảng việc toàn khoa', icon: 'board' },
-      manager && { to: '/giao-viec', label: 'Giao việc mới', icon: 'plus' },
+      manager && { to: '/giao-viec', label: 'Triển khai công việc', icon: 'plus' },
       manager && { to: '/duyet-ket-qua', label: 'Duyệt kết quả', icon: 'check', badge: approveBadge || null, hot: approveBadge > 0 },
     ] },
     { sec: 'Văn bản & họp', items: [

@@ -8,6 +8,7 @@ import Pending from './pages/Pending'
 import MyTasks from './pages/MyTasks'
 import Board from './pages/Board'
 import TaskForm from './pages/TaskForm'
+import Deploy from './pages/Deploy'
 import Stats from './pages/Stats'
 import Admin from './pages/Admin'
 import Profile from './pages/Profile'
@@ -73,7 +74,7 @@ export default function App() {
       <Route element={<Layout />}>
         <Route index element={<MyTasks />} />
         <Route path="bang-viec" element={<Board />} />
-        {manager && <Route path="giao-viec" element={<TaskForm />} />}
+        {manager && <Route path="giao-viec" element={<Deploy />} />}
         {manager && <Route path="giao-viec/:id" element={<TaskForm />} />}
         {manager && <Route path="thong-ke" element={<Stats />} />}
         {manager && <Route path="duyet-ket-qua" element={<ReviewResults />} />}

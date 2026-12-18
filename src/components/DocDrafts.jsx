@@ -15,7 +15,7 @@ const MODES = [['notify', 'Thông báo'], ['task', 'Kèm giao việc'], ['exam',
 function plusDays(d) { const x = new Date(); x.setDate(x.getDate() + d); x.setHours(17, 0, 0, 0); return toLocalInput(x) }
 
 // Văn bản chờ gửi: 3 chế độ — thông báo / kèm giao việc / lịch coi thi (tự giao cho cán bộ có tên trong lịch)
-export default function DocDrafts({ drafts, setDrafts, onDone }) {
+export default function DocDrafts({ drafts, setDrafts, onDone, forceMode }) {
   const { me, activeProfiles, byId, notify, reload } = useApp()
   const [items, setItems] = useState({})
   const [busy, setBusy] = useState('')
@@ -36,7 +36,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
             text = await ocrImage(d.file, (p) => setItems((s) => ({ ...s, [d.key]: { loading: true, progress: p } })))
           }
         } catch { text = '' }
-        setItems((s) => ({ ...s, [d.key]: base({ doc_type: 'Thông tin', hash, ...infoFields(text) }) }))
+        setItems((s) => ({ ...s, [d.key]: base({ doc_type: 'Thông tin', hash, ...infoFields(text), ...(forceMode ? { mode: forceMode } : {}) }) }))
         return
       }
       const f = d.file
@@ -49,26 +49,26 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
       ])
       const dup = (await supabase.from('documents').select('id, file_path').eq('file_hash', hash).limit(1)).data?.[0] || null
       let slots = []
-      const examLike = examHint || /coi thi|lịch thi/i.test(meta.excerpt || '')
+      const examLike = forceMode === 'exam' || examHint || /coi thi|lịch thi/i.test(meta.excerpt || '')
       if (examLike) {
         try { slots = await parseExamFile(f, activeProfiles, isPdf ? await extractPdfRows(f) : null) } catch { slots = [] }
       }
       const dl = meta.deadline
       const auto = dl ? { deadline_hint: dl.quote, due_date: dl.date, deadline: `${dl.date}T${dl.time || '17:00'}` } : {}
       setItems((s) => ({ ...s, [d.key]: base({ ...meta, ...auto, doc_type: meta.doc_type || (examLike ? 'Thông báo' : ''), hash, dup, slots,
-        mode: examLike && slots.length ? 'exam' : 'notify', summary: meta.summary }) }))
+        mode: forceMode || (examLike && slots.length ? 'exam' : 'notify'), summary: meta.summary }) }))
     })
   }, [drafts]) // eslint-disable-line
 
   // Phân tích chữ của thông tin (ảnh chụp / tin nhắn): nội dung, hạn, người liên quan gợi ý
   function infoFields(text) {
-    const a = analyzeInfo(text, activeProfiles)
+    const a = analyzeInfo(text, activeProfiles, forceMode === 'exam')
     const dl = a.deadline
     return { info_text: text, excerpt: text.slice(0, 2500), summary: a.summary, people: a.people, suggested: a.people,
       audience: a.people.length ? [] : ['all'], slots: a.slots, mode: a.slots.length ? 'exam' : 'notify',
       deadline_hint: dl?.quote || '', due_date: dl?.date || '', deadline: dl ? `${dl.date}T${dl.time || '17:00'}` : plusDays(7), dl_touched: false }
   }
-  const reanalyze = (k) => setItems((s) => ({ ...s, [k]: { ...s[k], ...infoFields(s[k].info_text || '') } }))
+  const reanalyze = (k) => setItems((s) => ({ ...s, [k]: { ...s[k], ...infoFields(s[k].info_text || ''), ...(forceMode ? { mode: forceMode } : {}) } }))
 
   function base(x) {
     return { doc_type: '', number: '', issued_date: '', issuer: '', summary: '', external_url: '', audience: ['all'], people: [],
@@ -166,10 +166,10 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
   return (
     <div className="panel drafts-panel">
       <div className="row-gap" style={{ marginBottom: 8 }}>
-        <b className="drafts-title">✉ Đang soạn gửi · {drafts.length} văn bản</b><span className="spacer" />
+        <b className="drafts-title">{{ task: '📎 Giao việc kèm văn bản', notify: '📢 Văn bản thông báo', exam: '🗓 Nhắc lịch' }[forceMode] || '✉ Đang soạn gửi'} · {drafts.length} mục</b><span className="spacer" />
         {busy && <span className="small muted"><span className="spinner" /> {busy}</span>}
         <button className="btn btn-ghost btn-sm" onClick={() => setDrafts([])}>Bỏ tất cả</button>
-        <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={publishAll}>Gửi {drafts.length} văn bản</button>
+        <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={publishAll}>{forceMode === 'task' ? 'Giao việc' : forceMode === 'exam' ? 'Gửi nhắc lịch' : 'Gửi'} ({drafts.length})</button>
       </div>
       {drafts.some((d) => items[d.key] && items[d.key].mode !== 'notify') && (
         <div className="shot-wrap">
@@ -189,7 +189,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
               {it.scanned && d.file && /\.pdf$/i.test(d.file.name) && <span className="tag">PDF scan — kiểm tra thông tin</span>}
               {it.dup && <span className="tag tag-role">Tệp đã có — không tải lại</span>}
               <span className="spacer" />
-              <div className="seg-sm">{MODES.map(([k, l]) => <button key={k} className={it.mode === k ? 'on' : ''} onClick={() => upd(d.key, { mode: k })}>{l}</button>)}</div>
+              {!forceMode && <div className="seg-sm">{MODES.map(([k, l]) => <button key={k} className={it.mode === k ? 'on' : ''} onClick={() => upd(d.key, { mode: k })}>{l}</button>)}</div>}
               <button className="link danger" onClick={() => remove(d.key)}>bỏ</button>
             </div>
             <label className="sum-box">
@@ -312,7 +312,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
 // Ảnh gốc + chữ nhận diện được (sửa được), bấm phân tích lại để cập nhật gợi ý
 function InfoSource({ d, it, onText, onRedo }) {
   const [url, setUrl] = useState('')
-  const [open, setOpen] = useState(!d.file)
+  const [open, setOpen] = useState(!it.info_text)
   useEffect(() => { if (!d.file) return undefined; const u = URL.createObjectURL(d.file); setUrl(u); return () => URL.revokeObjectURL(u) }, [d.file])
   return (
     <div className="info-src">

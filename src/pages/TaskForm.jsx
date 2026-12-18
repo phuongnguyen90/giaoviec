@@ -14,7 +14,7 @@ function defaultDeadline(days = 7) {
   return toLocalInput(d)
 }
 
-export default function TaskForm() {
+export default function TaskForm({ embedded }) {
   const { id } = useParams()
   const { me, tasks, activeProfiles, reload, notify } = useApp()
   const nav = useNavigate()
@@ -117,7 +117,7 @@ export default function TaskForm() {
 
   return (
     <form className="form-page" onSubmit={submit}>
-      <h2 className="page-title">{editing ? 'Sửa việc' : 'Giao việc mới'}</h2>
+      {!embedded && <h2 className="page-title">{editing ? 'Sửa việc' : 'Giao việc mới'}</h2>}
 
       <section className="key-box">
         <div className="key-box-head"><span className="key-dot" /> Thông tin cần chọn</div>
