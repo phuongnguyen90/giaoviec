@@ -72,7 +72,7 @@ export default function App() {
     <Routes>
       <Route element={<Layout />}>
         <Route index element={<MyTasks />} />
-        {manager && <Route path="bang-viec" element={<Board />} />}
+        <Route path="bang-viec" element={<Board />} />
         {manager && <Route path="giao-viec" element={<TaskForm />} />}
         {manager && <Route path="giao-viec/:id" element={<TaskForm />} />}
         {manager && <Route path="thong-ke" element={<Stats />} />}
