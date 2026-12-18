@@ -56,7 +56,7 @@ export function AppProvider({ children }) {
     if (mine?.active) {
       const [p, t, l, m, x] = await Promise.all([
         supabase.from('profiles').select('*').order('full_name'),
-        supabase.from('tasks').select('*, task_assignees(*), evidences(*), task_files(*)').order('deadline', { ascending: true }),
+        supabase.from('tasks').select('*, task_assignees(*), evidences(*), task_files(*)').order('created_at', { ascending: false }),
         supabase.from('leave_requests').select('*').order('leave_date', { ascending: false }),
         supabase.from('minutes').select('*').order('meeting_at', { ascending: false }),
         supabase.from('extension_requests').select('*').order('created_at', { ascending: false }),

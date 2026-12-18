@@ -17,7 +17,7 @@ export default function ReviewResults() {
   const mineTasks = tasks.filter((t) => t.requires_approval && (t.created_by === me.id || me.is_admin))
   const rows = mineTasks.flatMap((t) => t.task_assignees.map((a) => ({ t, a })))
     .filter(({ t, a }) => !q || normalize(`${t.title} ${displayName(byId[a.user_id])}`).includes(normalize(q)))
-  const wait = rows.filter(({ a }) => a.done_at && a.review_status !== 'approved').sort((x, y) => new Date(x.a.done_at) - new Date(y.a.done_at))
+  const wait = rows.filter(({ a }) => a.done_at && a.review_status !== 'approved').sort((x, y) => new Date(y.a.done_at) - new Date(x.a.done_at))
   const done = rows.filter(({ a }) => a.review_status === 'approved' || a.review_status === 'returned')
     .sort((x, y) => new Date(y.a.reviewed_at || 0) - new Date(x.a.reviewed_at || 0))
   const notYet = rows.filter(({ a }) => !a.done_at && a.review_status !== 'returned')

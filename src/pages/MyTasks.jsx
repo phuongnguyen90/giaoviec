@@ -33,7 +33,7 @@ export default function MyTasks() {
 
   const by = (k) => base.filter((x) => x.st === k)
   const done = base.filter((x) => x.st === 'done' || x.st === 'late_done')
-    .sort((a, b) => new Date(b.t.deadline) - new Date(a.t.deadline))
+    .sort((a, b) => new Date(b.t.created_at) - new Date(a.t.created_at))
   const groups = [
     { key: 'returned', label: 'Bị trả lại – cần làm lại', items: by('returned') },
     { key: 'overdue', label: 'Quá hạn', items: by('overdue') },

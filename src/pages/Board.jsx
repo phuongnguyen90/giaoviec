@@ -49,7 +49,7 @@ export default function Board() {
     { key: 'ok', label: 'Đang thực hiện', items: by('ok') },
     { key: 'review', label: 'Đã nộp – chờ duyệt kết quả', items: by('review') },
     { key: 'done', label: 'Đã hoàn thành',
-      items: filtered.filter((x) => x.st === 'done' || x.st === 'late_done').sort((a, b) => new Date(b.t.deadline) - new Date(a.t.deadline)),
+      items: filtered.filter((x) => x.st === 'done' || x.st === 'late_done').sort((a, b) => new Date(b.t.created_at) - new Date(a.t.created_at)),
       collapsed: status !== 'completed' },
   ]
   const people = Object.values(byId).filter((p) => p.active).sort((a, b) => (a.full_name || '').localeCompare(b.full_name || '', 'vi'))

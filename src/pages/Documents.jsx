@@ -31,7 +31,7 @@ export default function Documents() {
 
   const build = useCallback(async (withRange = true) => {
     let q = supabase.from('documents').select('*', { count: 'exact' })
-      .order('issued_date', { ascending: false, nullsFirst: false }).order('created_at', { ascending: false })
+      .order('created_at', { ascending: false })
     if (f.year) q = q.gte('issued_date', `${f.year}-01-01`).lte('issued_date', `${f.year}-12-31`)
     if (f.type) q = q.eq('doc_type', f.type)
     if (f.mine) q = q.contains('recipients', [me.id])
