@@ -10,6 +10,10 @@
 - **Hoàn thành**: tải minh chứng lên thì hệ thống tự đánh dấu xong; việc không cần minh chứng thì tự tick. Xóa hết minh chứng của việc bắt buộc minh chứng thì tự bỏ tick. Thời điểm hoàn thành lấy theo giờ máy chủ.
 - **Bảng việc toàn khoa** (người quản lý): lọc theo trạng thái, bộ môn, người giao, người thực hiện, tìm kiếm; tên người đã xong bị gạch ngang; xem chi tiết, tải minh chứng, sửa/xóa việc mình giao.
 - **Thống kê**: theo công việc, theo lượt thực hiện, theo bộ môn, theo người giao, theo từng giảng viên (đúng hạn, trễ hạn, quá hạn, sắp hạn, tỉ lệ hoàn thành); lọc theo khoảng hạn chót và bộ môn; xuất CSV mở bằng Excel.
+- **Gia hạn**: người giao việc gia hạn riêng cho từng người; người thực hiện có thể xin gia hạn và chờ duyệt. Trạng thái: Đang thực hiện, Sắp đến hạn, Quá hạn, Hoàn thành, Hoàn thành trễ hạn.
+- **Nghỉ dạy – Dạy bù**: giảng viên đăng ký, Trưởng bộ môn duyệt (đơn của Trưởng BM do Lãnh đạo khoa duyệt), Giáo vụ khoa xác nhận và theo dõi dạy bù.
+- **Biên bản họp**: soạn trực tuyến theo mẫu, xuất Word/PDF, thống kê theo tháng/quý/năm và cấp họp.
+- **Xuất Excel (.xlsx)** ở mọi danh sách, có sẵn bộ lọc.
 - **Quản trị**: duyệt tài khoản mới, xếp bộ môn, gán chức danh, đánh dấu thành viên Liên chi đoàn/Công đoàn.
 
 Phân quyền được kiểm soát ở tầng CSDL (Row Level Security), không chỉ ở giao diện: giảng viên chỉ thấy việc được giao cho mình, chỉ tick/tải minh chứng cho phần của mình, không tự nâng chức danh được.
@@ -18,7 +22,7 @@ Phân quyền được kiểm soát ở tầng CSDL (Row Level Security), không
 
 ### Bước 1. Tạo dự án Supabase
 1. Vào https://supabase.com → **New project** (gói Free), vùng gần nhất: *Southeast Asia (Singapore)*.
-2. **SQL Editor** → **New query** → dán toàn bộ nội dung `supabase/schema.sql` → **Run**. (Chạy lại nhiều lần vẫn an toàn.)
+2. **SQL Editor** → **New query** → dán và chạy lần lượt `supabase/schema.sql`, rồi `supabase/migration_02_nghiday_bienban.sql` (nghỉ dạy – dạy bù, biên bản, gia hạn). Chạy lại nhiều lần vẫn an toàn.
 3. **Authentication → Sign In / Providers → Email**: tắt **Confirm email** (khuyến nghị, vì máy chủ email mặc định của Supabase chỉ gửi vài email mỗi giờ). Tài khoản mới vẫn phải được Quản trị duyệt nên không lo người lạ.
 4. **Project Settings → API** (hoặc **Data API**): chép **Project URL** và khóa **anon public**.
 
