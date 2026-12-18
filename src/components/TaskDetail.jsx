@@ -1,4 +1,6 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
+import ShotPicker from './ShotPicker'
+import { attachToTasks, signedUrls } from '../lib/taskfiles'
 import { useNavigate } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { supabase } from '../lib/supabase'
@@ -59,6 +61,7 @@ export default function TaskDetail({ task, onClose }) {
         <div className="detail-status"><StatusBadge status={st} /> <Progress done={pr.done} total={pr.total} /></div>
       </div>
       {task.description && <div className="desc">{task.description}</div>}
+      <TaskFiles task={task} canAdd={isCreator} />
       {task.document_id && (
         <button className="btn btn-sm" style={{ marginTop: 8 }} onClick={async () => {
           const { data: d } = await supabase.from('documents').select('file_path, external_url, file_name').eq('id', task.document_id).maybeSingle()
@@ -203,5 +206,37 @@ function ExtReqRow({ r, rpc }) {
         <button className="btn btn-xs btn-danger-ghost" onClick={() => rpc('review_extension', { p_id: r.id, p_approve: false, p_deadline: null, p_note: note }, 'Đã từ chối gia hạn')}>Từ chối</button>
       </td>
     </tr>
+  )
+}
+
+// Ảnh chụp màn hình / tệp người giao đính kèm; người giao dán thêm ảnh ngay tại đây
+function TaskFiles({ task, canAdd }) {
+  const { notify, reload } = useApp()
+  const files = task.task_files || []
+  const [urls, setUrls] = useState({})
+  const [busy, setBusy] = useState(false)
+  const [view, setView] = useState(null)
+  const key = files.map((f) => f.path).join('|')
+  useEffect(() => { signedUrls([...new Set(files.map((f) => f.path))]).then(setUrls) }, [key]) // eslint-disable-line
+  const add = async (list) => {
+    setBusy(true)
+    try { await attachToTasks([task.id], list); notify(`Đã đính kèm ${list.length} tệp`); await reload() } catch (e) { notify(e.message, 'err') }
+    setBusy(false)
+  }
+  if (!files.length && !canAdd) return null
+  return (
+    <div className="task-files">
+      {files.length > 0 && (
+        <div className="shot-list">
+          {files.map((f) => (
+            f.mime?.startsWith('image/')
+              ? <button key={f.id} className="shot-item" title={f.name} onClick={() => setView(urls[f.path])}>{urls[f.path] ? <img src={urls[f.path]} alt={f.name} /> : <span className="spinner" />}</button>
+              : <a key={f.id} className="shot-item shot-file" href={urls[f.path]} target="_blank" rel="noopener">📄<span>{f.name}</span></a>
+          ))}
+        </div>
+      )}
+      {canAdd && <ShotPicker compact files={[]} busy={busy} onAdd={add} onRemove={() => {}} />}
+      {view && <div className="lightbox" onClick={() => setView(null)}><img src={view} alt="" /></div>}
+    </div>
   )
 }

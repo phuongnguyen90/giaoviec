@@ -576,3 +576,22 @@ details summary { cursor: pointer; }
 .slug-input span { padding: 8px 10px; background: var(--mint-50); color: var(--muted); font-weight: 400; white-space: nowrap; font-size: 13px; display: flex; align-items: center; }
 .slug-input .input { border: none; border-radius: 0; }
 .link-copy span { font-family: ui-monospace, monospace; font-size: 12px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; }
+
+/* ---------------- Ảnh chụp màn hình đính kèm ---------------- */
+.shot { border: 1.5px dashed var(--mint-300); border-radius: 12px; padding: 8px 10px; background: var(--mint-25); transition: .15s; }
+.shot.over { border-color: var(--primary); background: var(--mint-50); }
+.shot-bar { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; font-weight: 400; }
+.shot-hint { font-size: 12.5px; color: var(--ink-2); }
+kbd { display: inline-block; font: 600 11.5px ui-monospace, monospace; background: #fff; border: 1px solid var(--line); border-bottom-width: 2px; border-radius: 5px; padding: 0 5px; margin: 0 1px; color: var(--ink); }
+.shot-list { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 8px; }
+.shot-item { position: relative; width: 120px; height: 82px; border-radius: 9px; overflow: hidden; border: 1px solid var(--line); background: #fff; padding: 0; display: grid; place-items: center; cursor: pointer; }
+.shot-item img { width: 100%; height: 100%; object-fit: cover; }
+.shot-item > button { position: absolute; top: 3px; right: 3px; width: 20px; height: 20px; border-radius: 50%; border: none; background: rgba(0,0,0,.55); color: #fff; font-size: 11px; cursor: pointer; }
+.shot-file { display: flex; flex-direction: column; align-items: center; gap: 2px; font-size: 22px; text-decoration: none; color: var(--ink); }
+.shot-file span { font-size: 10.5px; max-width: 110px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.shot-compact { margin-top: 6px; padding: 6px 8px; }
+.task-files { margin-top: 10px; }
+.shot-wrap { margin-bottom: 10px; }
+.lightbox { position: fixed; inset: 0; background: rgba(8, 20, 16, .82); z-index: 200; display: grid; place-items: center; padding: 20px; cursor: zoom-out; }
+.lightbox img { max-width: 100%; max-height: 100%; border-radius: 8px; box-shadow: 0 10px 40px rgba(0,0,0,.4); }
+@media (max-width: 640px) { .shot-hint { display: none; } }

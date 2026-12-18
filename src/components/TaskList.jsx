@@ -69,6 +69,8 @@ function TaskRow({ t, st, mode, onOpen }) {
         <div className="trow-meta">
           <span>{roleName(t.assigned_as)}<span className="tm-hide"> · {shortName(byId[t.created_by])}</span></span>
           {t.requires_evidence && <span className="tag">Minh chứng</span>}
+          {t.requires_approval && <span className="tag tag-review">Cần duyệt</span>}
+          {t.task_files?.length > 0 && <span className="tag" title="Có ảnh/tệp đính kèm">🖼 {t.task_files.length}</span>}
           {mode === 'mine' && mine?.extended_deadline && <span className="tag tag-role">Đã gia hạn</span>}
           {extReq > 0 && <span className="tag tag-role blink">{extReq} xin gia hạn</span>}
           {mode === 'board' && pendingNames && <span className="tm-hide">Chưa xong: {pendingNames}{pr.total - pr.done > 3 ? ` +${pr.total - pr.done - 3}` : ''}</span>}

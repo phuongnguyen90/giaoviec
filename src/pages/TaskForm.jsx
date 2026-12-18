@@ -3,6 +3,8 @@ import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useApp } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { QUICK_GROUPS } from '../lib/constants'
+import ShotPicker from '../components/ShotPicker'
+import { attachToTasks } from '../lib/taskfiles'
 import { displayName, normalize, roleBadges, roleName, toLocalInput, userRoles, deptName } from '../lib/utils'
 
 function defaultDeadline(days = 7) {
@@ -26,6 +28,7 @@ export default function TaskForm() {
   const [requiresEvidence, setRequiresEvidence] = useState(false)
   const [requiresApproval, setRequiresApproval] = useState(false)
   const [touched, setTouched] = useState({})
+  const [shots, setShots] = useState([])
   const [assignedAs, setAssignedAs] = useState(roles.find((r) => r !== 'admin') || roles[0])
   const [selected, setSelected] = useState([])
   const [busy, setBusy] = useState(false)
@@ -93,6 +96,7 @@ export default function TaskForm() {
       const tid = editing ? editing.id : res.data
       await supabase.rpc('task_set_extra', { p_id: tid, p_report_mode: reportMode, p_document: doc?.id || null })
       if (requiresApproval !== !!editing?.requires_approval) await supabase.rpc('task_set_approval', { p_id: tid, p_on: requiresApproval })
+      if (shots.length) { try { await attachToTasks([tid], shots) } catch (err) { notify('Đã giao việc nhưng chưa tải được ảnh đính kèm: ' + err.message, 'err') } }
     }
     setBusy(false)
     if (error) return notify(error.message, 'err')
@@ -169,6 +173,11 @@ export default function TaskForm() {
         <textarea className="input" rows={3} value={description} onChange={(e) => setDescription(e.target.value)}
           placeholder="Nội dung, biểu mẫu, nơi nộp…" />
       </label>
+
+      <div className="field"><span>Ảnh chụp màn hình / tệp đính kèm <span className="muted small" style={{ fontWeight: 400 }}>(tuỳ chọn)</span></span>
+        <ShotPicker files={shots} busy={busy} onAdd={(l) => setShots((x) => [...x, ...l])} onRemove={(i) => setShots((x) => x.filter((_, j) => j !== i))} />
+        {editing?.task_files?.length > 0 && <span className="muted small" style={{ fontWeight: 400 }}>Việc đang có {editing.task_files.length} tệp đính kèm — ảnh mới sẽ được thêm vào.</span>}
+      </div>
 
       <details className="auto-box">
         <summary>

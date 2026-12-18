@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import ShotPicker from './ShotPicker'
+import { attachToTasks } from '../lib/taskfiles'
 import { useApp } from '../lib/store'
 import { supabase } from '../lib/supabase'
 import { QUICK_GROUPS } from '../lib/constants'
@@ -16,6 +18,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
   const { me, activeProfiles, byId, notify, reload } = useApp()
   const [items, setItems] = useState({})
   const [busy, setBusy] = useState('')
+  const [shots, setShots] = useState([])
   const roles = userRoles(me)
   const defRole = roles.find((r) => r === 'academic') || roles.find((r) => r !== 'admin') || roles[0]
 
@@ -100,11 +103,13 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
     if (it.unit) notify(`Đã cấp số văn bản: ${num}`)
     const ref = `${it.doc_type || 'Văn bản'}${num ? ' số ' + num : ''}`
 
+    const created = []
     const mk = async (title, description, deadline, people, req, report) => {
       const r = await supabase.rpc('create_task', { p_title: title.slice(0, 200), p_description: description, p_deadline: deadline,
         p_requires_evidence: req, p_assigned_as: it.role, p_assignees: people })
       if (r.error) { notify(r.error.message, 'err'); return false }
       await supabase.rpc('task_set_extra', { p_id: r.data, p_report_mode: report, p_document: docId })
+      created.push(r.data)
       return true
     }
     if (it.mode === 'task') {
@@ -122,6 +127,9 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
           end.toISOString(), s.people, false, 'none')
       }
     }
+    if (created.length && shots.length) {
+      try { await attachToTasks(created, shots) } catch (e) { notify('Chưa đính kèm được ảnh: ' + e.message, 'err') }
+    }
     return true
   }
 
@@ -130,7 +138,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
     let ok = 0
     for (const d of drafts) if (await publishOne(d)) { ok++; remove(d.key) }
     setBusy('')
-    if (ok) { notify(`Đã gửi ${ok} văn bản`); onDone(); reload() }
+    if (ok) { notify(`Đã gửi ${ok} văn bản`); setShots([]); onDone(); reload() }
   }
 
   return (
@@ -141,6 +149,12 @@ export default function DocDrafts({ drafts, setDrafts, onDone }) {
         <button className="btn btn-ghost btn-sm" onClick={() => setDrafts([])}>Bỏ tất cả</button>
         <button className="btn btn-primary btn-sm" disabled={!!busy} onClick={publishAll}>Gửi {drafts.length} văn bản</button>
       </div>
+      {drafts.some((d) => items[d.key] && items[d.key].mode !== 'notify') && (
+        <div className="shot-wrap">
+          <div className="small strong" style={{ marginBottom: 4 }}>Ảnh chụp màn hình kèm theo việc được giao / nhắc coi thi <span className="muted" style={{ fontWeight: 400 }}>(tuỳ chọn — đính kèm vào mọi việc tạo ra)</span></div>
+          <ShotPicker files={shots} busy={!!busy} onAdd={(l) => setShots((x) => [...x, ...l])} onRemove={(i) => setShots((x) => x.filter((_, j) => j !== i))} />
+        </div>
+      )}
       {drafts.map((d) => {
         const it = items[d.key]
         if (!it || it.loading) return <div key={d.key} className="draft muted small"><span className="spinner" /> Đang đọc {d.file?.name}…</div>
