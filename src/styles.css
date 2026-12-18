@@ -938,3 +938,14 @@ body { background: linear-gradient(170deg, #e9f8f1 0%, #f4fcf9 45%, #eefaf5 100%
 
 .tag-must { background: #d23f31; color: #fff; border: none; font-weight: 700; }
 .tag-acked { background: #e6f7f1; color: #0e7a5e; border: 1px solid #a9e2cf; font-weight: 600; }
+
+/* Họp sắp tới: nổi bật như văn bản chưa đọc */
+.mt-row.mt-future { background: linear-gradient(90deg, #fff3dc, #fffaf1 60%); box-shadow: inset 5px 0 0 #e8890c; }
+.mt-row.mt-future:hover { background: #ffeccb; }
+.mt-row.mt-future .mt-title { font-weight: 800; color: #1d1a12; }
+.mt-future .mt-date { background: linear-gradient(135deg, #f0a12c, #e07f06); color: #fff; }
+.mt-row.mt-past .mt-title { font-weight: 500; color: var(--ink-2); }
+.mt-next { background: #fff6e6; border-left-color: #e8890c; }
+.mt-next:hover { background: #ffeccb; }
+.mt-next-d { color: #b86a00; }
+.mt-next-t { font-weight: 700; }

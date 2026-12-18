@@ -123,10 +123,10 @@ export default function Minutes() {
                 const isNew = fresh.some((x) => x.id === m.id)
                 const future = new Date(m.meeting_at) > new Date()
                 return (
-                  <button key={m.id} className={`mt-row ${future ? 'mt-future' : ''} ${isNew ? 'mt-isnew' : ''}`} onClick={() => openMeeting(m)}>
+                  <button key={m.id} className={`mt-row ${future ? 'mt-future' : 'mt-past'} ${isNew ? 'mt-isnew' : ''}`} onClick={() => openMeeting(m)}>
                     <div className="mt-date"><b>{d.day}</b><span>{d.mon}</span></div>
                     <div className="mt-body">
-                      <div className="mt-title">{isNew && <span className="mt-dot" />}{m.title}</div>
+                      <div className="mt-title">{future && <span className="unread-pill">{soonLabel(m.meeting_at)}</span>}{isNew && !future && <span className="mt-dot" />}{m.title}</div>
                       <div className="mt-meta">
                         <span>{d.hm}</span>{m.location && <span>{m.location}</span>}
                         <span>Chủ trì: {m.chair || '—'}</span>{m.secretary && <span>TK: {m.secretary}</span>}
@@ -176,4 +176,12 @@ export default function Minutes() {
       </div>
     </div>
   )
+}
+
+// Nhãn thời gian cho cuộc họp sắp tới: Hôm nay / Ngày mai / N ngày nữa
+function soonLabel(at) {
+  const d0 = new Date(); d0.setHours(0, 0, 0, 0)
+  const d1 = new Date(at); d1.setHours(0, 0, 0, 0)
+  const n = Math.round((d1 - d0) / 86400000)
+  return n <= 0 ? 'Hôm nay' : n === 1 ? 'Ngày mai' : `Sắp họp · ${n} ngày nữa`
 }
