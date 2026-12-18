@@ -6,6 +6,7 @@ import { displayName, normalize, shortName, userRoles } from '../lib/utils'
 import { exportXlsx } from '../lib/excel'
 import { SESSIONS, autoAssign, busyMap, callNames, fmtD, sessionOrder, weekday } from '../lib/examAssign'
 import { Empty } from '../components/ui'
+import { readExamRows } from '../lib/exam'
 
 const todayISO = () => new Date().toISOString().slice(0, 10)
 
@@ -57,6 +58,7 @@ export default function ExamAssign() {
     const { data, error } = await supabase.from('exam_rounds').insert({ title, place: 'Khoa CNTT' }).select().single()
     if (error) return notify(error.message, 'err')
     await loadRounds(); setSp({ dot: data.id })
+    setTimeout(() => { const d = document.querySelector('details.ea-info'); if (d) d.open = true }, 400)
   }
   const updRound = async (f) => {
     setRounds((rs) => rs.map((r) => (r.id === rid ? { ...r, ...f } : r)))
@@ -82,6 +84,40 @@ export default function ExamAssign() {
     await supabase.from('exam_sessions').delete().eq('id', id)
     setSessions((ss) => ss.filter((s) => s.id !== id))
   }
+  // Thả file lịch thi → tự tạo đợt (nếu chưa có), thêm phòng thi, lấy sẵn cán bộ trong file, tự phân chỗ còn trống
+  const importFile = async (file) => {
+    if (!/\.(xlsx|xls|csv)$/i.test(file.name)) return notify('Chọn file lịch thi Excel (.xlsx)', 'err')
+    setBusyMsg('Đang đọc lịch thi…')
+    let res
+    try { res = await readExamRows(file, lecturers) } catch (e) { setBusyMsg(''); return notify('Không đọc được file: ' + e.message, 'err') }
+    const { sessions: rows, info } = res
+    if (!rows.length) { setBusyMsg(''); return notify(`Không có môn thi nào cần khoa phân coi thi${info.past ? ` (${info.past} môn đã qua)` : ''}${info.khaothi ? `, ${info.khaothi} môn do Phòng Khảo thí tổ chức` : ''}.`, 'err') }
+    let target = round
+    if (!target || sessions.length) {
+      const t = info.title ? info.title.charAt(0) + info.title.slice(1).toLocaleLowerCase('vi').replace(/kỳ i\b/, 'kỳ I').replace(/kỳ ii\b/, 'kỳ II') : file.name.replace(/\.[^.]+$/, '')
+      const { data, error } = await supabase.from('exam_rounds').insert({ title: 'Coi thi – ' + t, place: 'Khoa CNTT', source_name: file.name,
+        ...(info.t_sang ? { t_sang: info.t_sang } : {}), ...(info.t_chieu ? { t_chieu: info.t_chieu } : {}) }).select().single()
+      if (error) { setBusyMsg(''); return notify(error.message, 'err') }
+      target = data
+    }
+    const { data: ins, error } = await supabase.from('exam_sessions').insert(rows.map((x) => ({ round_id: target.id, exam_date: x.exam_date, session: x.session, need: x.need,
+      subject: x.subject, room: x.room, cls: x.cls, form: x.form, duration: x.duration, students: x.students, unmatched: x.unmatched }))).select()
+    if (error) { setBusyMsg(''); return notify(error.message, 'err') }
+    const pre = []
+    ins.forEach((s0, i) => rows[i].people.forEach((u) => pre.push({ session_id: s0.id, user_id: u })))
+    if (pre.length) await supabase.from('exam_proctors').insert(pre)
+    // tự phân các chỗ còn trống
+    const base = {}; pre.forEach((x) => { (base[x.session_id] ||= []).push(x.user_id) })
+    const auto = autoAssign(ins, base, pool, busy)
+    const add = []
+    ins.forEach((s0) => (auto[s0.id] || []).forEach((u) => { if (!(base[s0.id] || []).includes(u)) add.push({ session_id: s0.id, user_id: u }) }))
+    if (add.length) await supabase.from('exam_proctors').insert(add)
+    await loadRounds(); setSp({ dot: target.id }); await loadRound(target.id); setBusyMsg('')
+    const miss = rows.reduce((n, x) => n + x.unmatched.length, 0)
+    notify(`Đã nhập ${rows.length} phòng thi: ${pre.length} lượt lấy từ file, tự phân thêm ${add.length} lượt.`
+      + (info.khaothi ? ` Bỏ ${info.khaothi} môn Phòng Khảo thí tổ chức.` : '') + (info.past ? ` Bỏ ${info.past} môn đã thi.` : '') + (miss ? ` ${miss} tên chưa nhận ra — xem ô có dấu ⚠.` : ''))
+  }
+
   const setPeople = async (sid, ids) => {
     const old = proc[sid] || []
     setProc((m) => ({ ...m, [sid]: ids }))
@@ -114,11 +150,12 @@ export default function ExamAssign() {
       setBusyMsg(`Đang gửi ${++n}/${ready.length}…`)
       const t = hm(round[{ 'sáng': 't_sang', 'chiều': 't_chieu', 'tối': 't_toi' }[s.session]])
       const start = new Date(`${s.exam_date}T${t}:00`)
-      const due = new Date(start.getTime() + (s.session === 'tối' ? 3 : 4) * 3600000)
+      const oral = /v[aấ]n đ[aá]p|th[uự]c h[aà]nh/i.test(s.form || '')
+      const due = new Date(start.getTime() + (s.duration ? (s.duration + 30) * 60000 : (s.session === 'tối' ? 3 : 4) * 3600000))
       const where = s.room || round.place
       const ppl = proc[s.id]
-      const title = `Coi thi: ${s.subject || 'Buổi ' + s.session}${where ? ' – ' + where : ''} – buổi ${s.session} ${fmtD(s.exam_date)} ${t}`
-      const desc = `${round.title}. Coi thi buổi ${s.session} ${weekday(s.exam_date)} ${fmtD(s.exam_date)}, có mặt lúc ${t}${where ? ' tại ' + where : ''}.`
+      const title = `Coi thi: ${s.subject || 'Buổi ' + s.session}${s.cls ? ' – ' + s.cls : ''}${where ? ' – ' + (s.room ? 'P.' : '') + where : ''} – buổi ${s.session} ${fmtD(s.exam_date)} ${t}${oral ? ' (coi + chấm)' : ''}`
+      const desc = `${round.title}. ${s.subject ? `Học phần ${s.subject}${s.cls ? ', lớp ' + s.cls : ''}${s.form ? ', hình thức ' + s.form.toLowerCase() : ''}${s.duration ? ' (' + s.duration + ' phút)' : ''}. ` : ''}${oral ? 'Coi thi kiêm chấm thi. ' : ''}Coi thi buổi ${s.session} ${weekday(s.exam_date)} ${fmtD(s.exam_date)}, có mặt lúc ${t}${where ? ' tại ' + where : ''}.`
         + (ppl.length > 1 ? ` Cùng coi: ${ppl.map((u) => displayName(byId[u])).join(', ')}.` : '') + (round.note ? ` Ghi chú: ${round.note}` : '')
       const args = { p_title: title, p_description: desc, p_deadline: due.toISOString(), p_requires_evidence: false, p_assigned_as: role, p_assignees: ppl }
       if (s.task_id) {
@@ -164,7 +201,8 @@ export default function ExamAssign() {
     const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = `Danh-sach-coi-thi_${round.title.replace(/[^\p{L}\p{N}]+/gu, '-')}.docx`; a.click()
   }
   const exportStats = () => exportXlsx(`Thong-ke-coi-thi_${round.title.replace(/[^\p{L}\p{N}]+/gu, '-')}`, [
-    { name: 'Lịch coi thi', rows: [['Ngày', 'Thứ', 'Buổi', 'Môn / phòng', 'Số lượt', 'Cán bộ coi thi'], ...sorted.map((s) => [fmtD(s.exam_date), weekday(s.exam_date), s.session, [s.subject, s.room].filter(Boolean).join(' – '), s.need, (proc[s.id] || []).map((u) => displayName(byId[u])).join(', ')])] },
+    { name: 'PHAN CONG COI THI', rows: [['STT', 'Ngày thi', 'Buổi thi', 'Phòng thi', 'Cán bộ coi thi', 'Ghi chú'], ...sorted.map((s, i) => [i + 1, fmtD(s.exam_date), s.session[0].toUpperCase() + s.session.slice(1), s.room, (proc[s.id] || []).map((u) => names[u] || displayName(byId[u])).join(', '), /v[aấ]n đ[aá]p|th[uự]c h[aà]nh/i.test(s.form || '') ? 'Chấm thi' : ''])] },
+    { name: 'LICH THI THEO LOP', rows: [['STT', 'Ngày thi', 'Buổi thi', 'Lớp', 'Môn thi', 'Hình thức', 'Phòng thi', 'Cán bộ coi thi (họ tên)'], ...sorted.map((s, i) => [i + 1, fmtD(s.exam_date), s.session, s.cls, s.subject, s.form, s.room, (proc[s.id] || []).map((u) => displayName(byId[u])).join(', ')])] },
     { name: 'Số buổi mỗi người', rows: [['Cán bộ', 'Bộ môn', 'Tổng', 'Sáng', 'Chiều', 'Tối'], ...pool.map((u) => [displayName(byId[u]), byId[u]?.department || '', stats[u]?.total || 0, stats[u]?.['sáng'] || 0, stats[u]?.['chiều'] || 0, stats[u]?.['tối'] || 0]).sort((a, b) => b[2] - a[2])] },
   ])
 
@@ -174,34 +212,39 @@ export default function ExamAssign() {
   return (
     <div className="ea">
       <div className="page-head">
-        <h2 className="page-title">Phân lịch coi thi</h2>
+        <h2 className="page-title">Lịch coi thi</h2>
         <span className="spacer" />
         {rounds.length > 0 && (
-          <select className="input input-sm" style={{ maxWidth: 320 }} value={rid || ''} onChange={(e) => setSp({ dot: e.target.value })}>
+          <select className="input input-sm" style={{ maxWidth: 340 }} value={rid || ''} onChange={(e) => setSp({ dot: e.target.value })}>
             {rounds.map((r) => <option key={r.id} value={r.id}>{r.title}{r.published_at ? ' · đã gửi' : ''}</option>)}
           </select>
         )}
-        {canEdit && <button className="btn btn-primary btn-sm" onClick={newRound}>＋ Đợt thi mới</button>}
+        {canEdit && <button className="btn btn-xs" onClick={newRound} title="Tạo đợt không cần file, rồi thêm buổi thi thủ công">＋ Đợt trống</button>}
       </div>
 
-      {!round ? <Empty>{canEdit ? 'Chưa có đợt thi nào — bấm "＋ Đợt thi mới" để bắt đầu phân lịch.' : 'Chưa có lịch coi thi nào.'}</Empty> : (
+      {canEdit && <ExamDrop busy={busyMsg} onFile={importFile} hasRound={!!round} />}
+
+      {!round ? <Empty>{canEdit ? 'Thả file lịch thi vào khung trên — hệ thống tự tạo đợt, lấy sẵn cán bộ trong file và tự chia đều phần còn trống.' : 'Chưa có lịch coi thi nào.'}</Empty> : (
         <>
           {canEdit ? (
-            <div className="ea-info panel">
-              <label className="ea-f ea-title"><span>Tên đợt</span><input className="input input-sm" value={round.title} onChange={(e) => setRounds((rs) => rs.map((r) => (r.id === rid ? { ...r, title: e.target.value } : r)))} onBlur={(e) => updRound({ title: e.target.value })} /></label>
-              <label className="ea-f"><span>Địa điểm tập trung</span><input className="input input-sm" defaultValue={round.place} key={'p' + rid} onBlur={(e) => updRound({ place: e.target.value })} /></label>
-              <label className="ea-f ea-t"><span>Sáng</span><input className="input input-sm" type="time" defaultValue={String(round.t_sang).slice(0, 5)} key={'s' + rid} onBlur={(e) => updRound({ t_sang: e.target.value })} /></label>
-              <label className="ea-f ea-t"><span>Chiều</span><input className="input input-sm" type="time" defaultValue={String(round.t_chieu).slice(0, 5)} key={'c' + rid} onBlur={(e) => updRound({ t_chieu: e.target.value })} /></label>
-              <label className="ea-f ea-note"><span>Ghi chú gửi kèm</span><input className="input input-sm" defaultValue={round.note} key={'n' + rid} placeholder="Ví dụ: Coi thi 2 ca, mang theo thẻ CBCT" onBlur={(e) => updRound({ note: e.target.value })} /></label>
-              <button className="link small text-red" onClick={delRound}>Xoá đợt</button>
-            </div>
+            <details className="ea-info">
+              <summary><b>{round.title}</b><span className="muted small"> · tập trung {round.place || '—'} · sáng {String(round.t_sang).slice(0, 5)}, chiều {String(round.t_chieu).slice(0, 5)}{round.source_name ? ` · từ file ${round.source_name}` : ''}</span><span className="ea-edit">✎ sửa</span></summary>
+              <div className="ea-info-body">
+                <label className="ea-f ea-title"><span>Tên đợt</span><input className="input input-sm" defaultValue={round.title} key={'t' + rid} onBlur={(e) => updRound({ title: e.target.value })} /></label>
+                <label className="ea-f"><span>Địa điểm tập trung</span><input className="input input-sm" defaultValue={round.place} key={'p' + rid} onBlur={(e) => updRound({ place: e.target.value })} /></label>
+                <label className="ea-f ea-t"><span>Sáng</span><input className="input input-sm" type="time" defaultValue={String(round.t_sang).slice(0, 5)} key={'s' + rid} onBlur={(e) => updRound({ t_sang: e.target.value })} /></label>
+                <label className="ea-f ea-t"><span>Chiều</span><input className="input input-sm" type="time" defaultValue={String(round.t_chieu).slice(0, 5)} key={'c' + rid} onBlur={(e) => updRound({ t_chieu: e.target.value })} /></label>
+                <label className="ea-f ea-note"><span>Ghi chú gửi kèm</span><input className="input input-sm" defaultValue={round.note} key={'n' + rid} placeholder="Ví dụ: Coi thi 2 ca, mang theo thẻ CBCT" onBlur={(e) => updRound({ note: e.target.value })} /></label>
+                <button className="link small text-red" onClick={delRound}>Xoá đợt</button>
+                <AddSessions onAdd={addSessions} />
+              </div>
+            </details>
           ) : (
-            <div className="muted small" style={{ marginBottom: 8 }}>{round.place && <>Tập trung: <b>{round.place}</b> · </>}Sáng {String(round.t_sang).slice(0, 5)} · Chiều {String(round.t_chieu).slice(0, 5)}{round.note && <> · {round.note}</>}</div>
+            <div className="muted small" style={{ marginBottom: 8 }}><b>{round.title}</b>{round.place && <> · tập trung {round.place}</>} · sáng {String(round.t_sang).slice(0, 5)} · chiều {String(round.t_chieu).slice(0, 5)}{round.note && <> · {round.note}</>}</div>
           )}
 
           <div className="ea-layout">
             <div className="ea-main">
-              {canEdit && <AddSessions onAdd={addSessions} />}
               <div className="row-gap ea-bar">
                 <b>{sessions.length} buổi · đã phân {filled}/{need} lượt</b>
                 <div className="ea-prog"><i style={{ width: `${need ? (filled / need) * 100 : 0}%` }} /></div>
@@ -234,7 +277,7 @@ export default function ExamAssign() {
                   <div className="small muted">{round.published_at ? `Đã gửi lúc ${new Date(round.published_at).toLocaleString('vi-VN')}. Sửa xong bấm cập nhật để người được phân nhận lịch mới.` : 'Mỗi cán bộ nhận việc "Coi thi" đúng buổi, được nhắc chiều hôm trước và tối Chủ nhật.'}</div>
                   <div className="row-gap">
                     <button className="btn btn-sm" disabled={!sessions.length} onClick={exportDispatch}>⬇ Danh sách coi thi (Word)</button>
-                    <button className="btn btn-sm" disabled={!sessions.length} onClick={exportStats}>⬇ Thống kê (Excel)</button>
+                    <button className="btn btn-sm" disabled={!sessions.length} onClick={exportStats}>⬇ Phân công (Excel)</button>
                   </div>
                 </div>
               )}
@@ -265,6 +308,7 @@ export default function ExamAssign() {
 
 function SessionCard({ s, people, canEdit, pool, lecturers, names, byId, me, clash, busy, stats, onUpd, onDel, onPeople }) {
   const lack = s.need - people.length
+  const oral = /v[aấ]n đ[aá]p|th[uự]c h[aà]nh/i.test(s.form || '')
   const opts = lecturers.filter((p) => !people.includes(p.id))
     .map((p) => ({ p, b: busy(p.id), c: clash(p.id), inPool: pool.includes(p.id) }))
     .sort((a, b) => Number(!!(a.b.length || a.c)) - Number(!!(b.b.length || b.c)) || Number(!a.inPool) - Number(!b.inPool) || (stats[a.p.id]?.total || 0) - (stats[b.p.id]?.total || 0))
@@ -274,15 +318,17 @@ function SessionCard({ s, people, canEdit, pool, lecturers, names, byId, me, cla
         {canEdit ? (
           <>
             <select className="input input-xs ea-ses" value={s.session} onChange={(e) => onUpd({ session: e.target.value })}>{SESSIONS.map((x) => <option key={x} value={x}>{x[0].toUpperCase() + x.slice(1)}</option>)}</select>
-            <input className="input input-xs ea-room" placeholder="Môn / phòng (tuỳ chọn)" defaultValue={[s.subject, s.room].filter(Boolean).join(' – ')}
-              onBlur={(e) => { const [a, ...b] = e.target.value.split(' – '); onUpd({ subject: (a || '').trim(), room: b.join(' – ').trim() }) }} />
+            <span className="ea-subj" title={[s.subject, s.cls, s.form, s.students && s.students + ' SV'].filter(Boolean).join(' · ')}>
+              <b>{s.subject || 'Buổi ' + s.session}</b>{s.cls && <span className="muted"> · {s.cls}</span>}{oral && <span className="ea-tag-cham">coi + chấm</span>}
+            </span>
+            <input className="input input-xs ea-roomin" placeholder="Phòng" defaultValue={s.room} key={s.id + s.room} onBlur={(e) => e.target.value !== s.room && onUpd({ room: e.target.value.trim() })} />
             <label className="ea-need" title="Số lượt cán bộ coi thi cần">
               <input className="input input-xs" type="number" min="1" max="60" value={s.need} onChange={(e) => onUpd({ need: Math.max(1, +e.target.value || 1) })} /> lượt
             </label>
             <button className="link small text-red" onClick={() => confirm('Xoá buổi này?') && onDel()}>✕</button>
           </>
         ) : (
-          <><b className="ea-sesv">{s.session[0].toUpperCase() + s.session.slice(1)}</b>{(s.subject || s.room) && <span className="muted small">{[s.subject, s.room].filter(Boolean).join(' – ')}</span>}<span className="muted small">{s.need} lượt</span></>
+          <><b className="ea-sesv">{s.session[0].toUpperCase() + s.session.slice(1)}</b><span className="ea-subj"><b>{s.subject || 'Buổi ' + s.session}</b>{s.cls && <span className="muted"> · {s.cls}</span>}{oral && <span className="ea-tag-cham">coi + chấm</span>}</span>{s.room && <span className="muted small">P. {s.room}</span>}</>
         )}
         <span className={`ea-cnt ${lack > 0 ? 'lack' : lack < 0 ? 'over' : 'ok'}`}>{people.length}/{s.need}</span>
       </div>
@@ -296,6 +342,7 @@ function SessionCard({ s, people, canEdit, pool, lecturers, names, byId, me, cla
             </span>
           )
         })}
+        {canEdit && s.unmatched?.length > 0 && <span className="ea-unm" title="Tên trong file chưa khớp ai trong khoa">⚠ chưa nhận ra: {s.unmatched.join(', ')}</span>}
         {canEdit && (
           <select className="input input-xs ea-add" value="" onChange={(e) => e.target.value && onPeople([...people, e.target.value])}>
             <option value="">＋ Thêm…</option>
@@ -308,6 +355,8 @@ function SessionCard({ s, people, canEdit, pool, lecturers, names, byId, me, cla
 }
 
 function AddSessions({ onAdd }) {
+  const [open, setOpen] = useState(false)
+  if (!open) return <button type="button" className="link small" onClick={() => setOpen(true)}>＋ Thêm buổi thi thủ công</button>
   const [from, setFrom] = useState('')
   const [to, setTo] = useState('')
   const [ses, setSes] = useState(['sáng', 'chiều'])
@@ -335,5 +384,20 @@ function AddSessions({ onAdd }) {
       <label className="check small"><input type="checkbox" checked={skipSun} onChange={(e) => setSkipSun(e.target.checked)} /> Bỏ Chủ nhật</label>
       <button className="btn btn-primary btn-sm" disabled={!from || !ses.length} onClick={add}>Thêm</button>
     </div>
+  )
+}
+
+function ExamDrop({ busy, onFile, hasRound }) {
+  const [over, setOver] = useState(false)
+  return (
+    <label className={`ea-drop ${over ? 'over' : ''} ${hasRound ? 'slim' : ''}`}
+      onDragOver={(e) => { e.preventDefault(); setOver(true) }} onDragLeave={() => setOver(false)}
+      onDrop={(e) => { e.preventDefault(); setOver(false); const f = e.dataTransfer.files[0]; if (f) onFile(f) }}>
+      <input type="file" accept=".xlsx,.xls,.csv" hidden onChange={(e) => { const f = e.target.files[0]; e.target.value = ''; if (f) onFile(f) }} />
+      {busy ? <><span className="spinner" /> {busy}</> : <>
+        <b>⬆ Thả file lịch thi (Excel) vào đây</b>
+        <span className="muted small">Tự lấy môn, lớp, ngày, buổi, phòng và cán bộ đã ghi trong file · bỏ môn Phòng Khảo thí tổ chức · tự chia đều chỗ còn trống</span>
+      </>}
+    </label>
   )
 }

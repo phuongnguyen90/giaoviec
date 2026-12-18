@@ -1,6 +1,7 @@
+-- yêu cầu migration_18 (cột lớp, hình thức thi)
 -- =====================================================================
 -- DỮ LIỆU MẪU — PHÂN LỊCH COI THI (chạy sau migration_17). Chạy lại nhiều lần không sao.
---   Đợt 1 "[Mẫu] … (đợt 2)": 5 ngày thi sắp tới, sáng 4 lượt / chiều 3 lượt, đã phân đều và đã gửi
+--   Đợt 1 "[Mẫu] … (đợt 2)": 5 ngày thi sắp tới, mỗi ngày 3 phòng thi (2 sáng, 1 chiều vấn đáp), đã phân đều và đã gửi
 --     → mỗi người có việc "Coi thi: [Mẫu] …" trong Lịch thi của tôi.
 --   Đợt 2 "[Mẫu] … bổ sung": đang soạn, mới phân một phần để thử "Tự phân chỗ trống".
 -- =====================================================================
@@ -32,9 +33,10 @@ begin
   for i in 0..4 loop
     d0 := d0 + 1;
     if extract(dow from d0) = 0 then d0 := d0 + 1; end if;   -- bỏ Chủ nhật
-    insert into exam_sessions (round_id, exam_date, session, need, subject, room)
-    values (r1, d0, 'sáng', 4, subj[i * 2 + 1], rooms[i + 1]),
-           (r1, d0, 'chiều', 3, subj[i * 2 + 2], rooms[5 - i]);
+    insert into exam_sessions (round_id, exam_date, session, need, subject, room, cls, form, duration)
+    values (r1, d0, 'sáng', 2, subj[i * 2 + 1], split_part(rooms[i + 1], ',', 1), (array['DCT26','DCT25AB','DCT24AB','DCT23AB','DST26'])[i + 1], 'Viết', 90),
+           (r1, d0, 'sáng', 2, subj[i * 2 + 1], coalesce(nullif(trim(split_part(rooms[i + 1], ',', 2)), ''), 'H105'), (array['DST26','DST25','DST24','DST23','DCT26'])[i + 1], 'Trắc nghiệm', 60),
+           (r1, d0, 'chiều', 2, subj[i * 2 + 2], 'H301', (array['DCT25AB','DCT24AB','DST25','DCT23AB','DST24'])[i + 1], 'Vấn đáp', null);
   end loop;
 
   -- chia đều theo vòng, không trùng người trong cùng buổi
@@ -45,7 +47,7 @@ begin
     end loop;
     insert into exam_proctors (session_id, user_id) select s.id, unnest(ppl) on conflict do nothing;
     insert into tasks (title, description, deadline, requires_evidence, assigned_as, created_by, created_at)
-    values (format('Coi thi: [Mẫu] %s – %s – buổi %s %s %s', s.subject, s.room, s.session, to_char(s.exam_date, 'DD/MM/YYYY'), case s.session when 'sáng' then '07:00' else '13:30' end),
+    values (format('Coi thi: [Mẫu] %s – %s – P.%s – buổi %s %s %s%s', s.subject, s.cls, s.room, s.session, to_char(s.exam_date, 'DD/MM/YYYY'), case s.session when 'sáng' then '07:00' else '13:30' end, case when s.form = 'Vấn đáp' then ' (coi + chấm)' else '' end),
             format('[Mẫu] Coi thi học kỳ I năm học 2026-2027 (đợt 2). Coi thi buổi %s ngày %s, có mặt lúc %s tại Nhà H, Khoa CNTT. Coi thi 2 ca, mang thẻ CBCT.',
                    s.session, to_char(s.exam_date, 'DD/MM/YYYY'), case s.session when 'sáng' then '07:00' else '13:30' end),
             ((s.exam_date + case s.session when 'sáng' then time '11:00' else time '17:30' end) at time zone 'Asia/Ho_Chi_Minh'),
@@ -59,11 +61,11 @@ begin
   insert into exam_rounds (title, place, note, created_by)
   values ('[Mẫu] Coi thi bổ sung – thi lại học kỳ I', 'Nhà H, Khoa CNTT', '', gv)
   returning id into r2;
-  insert into exam_sessions (round_id, exam_date, session, need, subject, room) values
-    (r2, current_date + 12, 'sáng', 3, 'Thi lại Tin học đại cương', 'H101'),
-    (r2, current_date + 12, 'chiều', 2, 'Thi lại Cơ sở dữ liệu', 'H102'),
-    (r2, current_date + 13, 'sáng', 3, '', ''),
-    (r2, current_date + 13, 'chiều', 2, '', '');
+  insert into exam_sessions (round_id, exam_date, session, need, subject, room, cls, form, duration) values
+    (r2, current_date + 12, 'sáng', 2, 'Tin học đại cương (thi lại)', 'H101', 'DCT26, DST26', 'Viết', 90),
+    (r2, current_date + 12, 'chiều', 2, 'Cơ sở dữ liệu (thi lại)', 'H301', 'DCT25AB', 'Vấn đáp', null),
+    (r2, current_date + 13, 'sáng', 2, 'Toán rời rạc (thi lại)', 'H102', 'DCT25AB', 'Viết', 75),
+    (r2, current_date + 13, 'chiều', 2, 'Lập trình Scratch (thi lại)', 'H204', 'DST26', 'Thực hành', null);
   insert into exam_proctors (session_id, user_id)
   select id, staff[1] from exam_sessions where round_id = r2 and session = 'sáng' and exam_date = current_date + 12;
 end $$;

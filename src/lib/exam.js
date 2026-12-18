@@ -279,3 +279,95 @@ export function parseDispatch(text, profiles, unit = /cntt|c[oô]ng ngh[eệ] th
   }
   return { slots, info }
 }
+
+// ===== Nhập lịch thi từng môn để phân coi thi trên hệ thống =====
+// Mỗi dòng môn thi → { date, session, subject, cls, form, duration, students, room, need, people, unmatched }
+// Bỏ dòng do Phòng Khảo thí tổ chức (nếu ghi phân cho Khoa thì giao giáo vụ). Các lớp thi chung phòng/buổi được gộp một phòng thi.
+export async function readExamRows(file, profiles, opts = {}) {
+  const XLSX = await import('xlsx')
+  const wb = XLSX.read(await file.arrayBuffer(), { cellDates: true })
+  const match = buildShortMatcher(profiles)
+  const gv = profiles.filter((p) => p.is_academic_affairs).map((p) => p.id)
+  const today = opts.today || new Date().toISOString().slice(0, 10)
+  const info = { khaothi: 0, past: 0, title: '' }
+  const rowsOut = []
+  for (const name of wb.SheetNames) {
+    const rows = XLSX.utils.sheet_to_json(wb.Sheets[name], { header: 1, raw: false, dateNF: 'dd/mm/yyyy', defval: '' })
+    let hi = -1
+    for (let i = 0; i < Math.min(rows.length, 30); i++) {
+      const r = rows[i].map((c) => String(c ?? ''))
+      if (r.some((c) => /m[oô]n thi|h[oọ]c ph[aầ]n/i.test(c)) && r.some((c) => /ng[aà]y/i.test(c)) && r.some((c) => /^l[oớ]p/i.test(c.trim()))) { hi = i; break }
+    }
+    if (hi < 0) continue
+    const text = rows.slice(0, 15).map((r) => r.join(' ')).join('\n')
+    if (!info.title) { const tl = rows.slice(0, 12).map((r) => r.filter(Boolean).join(' ').trim()).find((l) => /^l[iị]ch thi/i.test(l)); if (tl) info.title = tl }
+    const am = text.match(/s[aá]ng\s*:?\s*(\d{1,2})\s*[gh:]\s*(\d{2})?/i), pm = text.match(/chi[eề]u\s*:?\s*(\d{1,2})\s*[gh:]\s*(\d{2})?/i)
+    if (am && !info.t_sang) info.t_sang = `${am[1].padStart(2, '0')}:${am[2] || '00'}`
+    if (pm && !info.t_chieu) info.t_chieu = `${pm[1].padStart(2, '0')}:${pm[2] || '00'}`
+    const H = rows[hi].map((c) => String(c ?? '').replace(/\s+/g, ' ').trim())
+    const sub = (rows[hi + 1] || []).map((c) => String(c ?? '').trim())
+    const subRow = sub.some((c) => /^s[aá]ng$|^chi[eề]u$/i.test(c))
+    const col = (re) => H.findIndex((c) => re.test(c))
+    const cSubj = col(/m[oô]n thi|h[oọ]c ph[aầ]n/i), cCls = col(/^l[oớ]p/i), cForm = col(/h[iì]nh th[uứ]c/i)
+    const cDur = col(/th[oờ]i gian( l[aà]m b[aà]i)?$|th[oờ]i gian l[aà]m|ph[uú]t/i), cSV = col(/s[oố] sv/i), cRoom = col(/ph[oò]ng thi|^ph[oò]ng$/i)
+    const cNeed = col(/s[oố] (cb|c[aá]n b[oộ]) coi/i)
+    const cCoi = col(/^(?!.*s[oố] ).*(coi thi|cbct)/i), cCham = col(/^(?!.*(th[oờ]i gian|b[aắ]t đ[aầ]u)).*ch[aấ]m thi/i)
+    const dateCols = []
+    H.forEach((c, j) => { if (/ng[aà]y thi|bu[oổ]i/i.test(c)) dateCols.push(j) })
+    if (subRow) sub.forEach((c, j) => { if (/^s[aá]ng$|^chi[eề]u$/i.test(c) && !dateCols.includes(j)) dateCols.push(j) })
+    for (let i = hi + (subRow ? 2 : 1); i < rows.length; i++) {
+      const r = rows[i].map((c) => String(c ?? '').trim())
+      const subject = cSubj >= 0 ? r[cSubj] : ''
+      if (!subject) continue
+      let date = '', session = ''
+      for (const j of dateCols) {
+        const d = parseDate(r[j]); if (!d) continue
+        date = d
+        const s = subRow ? sub[j] : r[j]
+        session = /chi[eề]u/i.test(s) ? 'chiều' : /t[oố]i/i.test(s) ? 'tối' : 'sáng'
+        break
+      }
+      if (!date) continue
+      const form = cForm >= 0 ? r[cForm] : ''
+      const oral = /v[aấ]n đ[aá]p|th[uự]c h[aà]nh/i.test(form)
+      let cell = cCoi >= 0 ? r[cCoi] : ''
+      if (!cell && oral && cCham >= 0) cell = r[cCham]
+      const people = [], unmatched = []
+      if (/kh[aả]o th[ií]/i.test(cell)) {
+        if (/cntt|c[oô]ng ngh[eệ] th[oô]ng tin|khoa/i.test(cell.replace(/ph[oò]ng kh[aả]o th[ií]/i, ''))) people.push(...gv)
+        else { info.khaothi++; continue }
+      } else if (cell && !/^x+$/i.test(cell)) {
+        for (const tok of cell.split(/[,;/+\n]|\s-\s|\svà\s/i).map((x) => x.trim()).filter(Boolean)) { const id = match(tok); if (id) people.push(id); else unmatched.push(tok) }
+      }
+      if (date < today) { info.past++; continue }
+      rowsOut.push({ date, session, subject, cls: cCls >= 0 ? r[cCls] : '', form, oral, duration: cDur >= 0 ? parseInt(r[cDur], 10) || null : null,
+        students: cSV >= 0 ? r[cSV] : '', room: cRoom >= 0 ? r[cRoom] : '', need: cNeed >= 0 ? parseInt(r[cNeed], 10) || 0 : 0, people, unmatched })
+    }
+  }
+  // bỏ trùng giữa các sheet (ưu tiên dòng có phòng / có người)
+  const best = {}
+  for (const x of rowsOut) {
+    const k = [x.date, x.session, normalize(x.subject), normalize(x.cls)].join('|')
+    const sc = (y) => (y.room ? 2 : 0) + (y.people.length ? 1 : 0)
+    if (!best[k] || sc(x) > sc(best[k])) best[k] = x
+  }
+  // gộp các lớp thi chung phòng, chung buổi → một phòng thi
+  const groups = {}
+  for (const x of Object.values(best)) {
+    const k = x.room ? [x.date, x.session, normalize(x.room)].join('|') : [x.date, x.session, normalize(x.subject), normalize(x.cls)].join('|')
+    const g = (groups[k] ||= { date: x.date, session: x.session, room: x.room, subjects: [], classes: [], forms: [], duration: x.duration, students: [], need: 0, people: [], unmatched: [], oral: false })
+    if (!g.subjects.includes(x.subject)) g.subjects.push(x.subject)
+    if (x.cls && !g.classes.includes(x.cls)) g.classes.push(x.cls)
+    if (x.form && !g.forms.includes(x.form)) g.forms.push(x.form)
+    if (x.students) g.students.push(x.students)
+    g.need = Math.max(g.need, x.need)
+    g.duration = g.duration || x.duration
+    g.oral = g.oral || x.oral
+    x.people.forEach((p) => { if (!g.people.includes(p)) g.people.push(p) })
+    x.unmatched.forEach((p) => { if (!g.unmatched.includes(p)) g.unmatched.push(p) })
+  }
+  const sessions = Object.values(groups).map((g) => ({ exam_date: g.date, session: g.session, room: g.room, subject: g.subjects.join('; '), cls: g.classes.join(', '),
+    form: g.forms.join(', '), duration: g.duration, students: g.students.join(' + '), need: Math.max(g.need, g.people.length, 2), people: g.people, unmatched: g.unmatched, oral: g.oral }))
+    .sort((a, b) => a.exam_date.localeCompare(b.exam_date) || ['sáng', 'chiều', 'tối'].indexOf(a.session) - ['sáng', 'chiều', 'tối'].indexOf(b.session))
+  return { sessions, info }
+}
