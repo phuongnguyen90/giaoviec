@@ -10,6 +10,19 @@ import { parseDispatch, parseExamFile } from '../lib/exam'
 import { displayName, fmtSize, roleName, toLocalInput, userRoles, issuableUnits, ISSUING_UNITS } from '../lib/utils'
 
 const DOCS = 'docs'
+// Thông tin lấy sẵn từ hệ thống văn bản (tiện ích Chrome): trích yếu, số ký hiệu, ngày, đơn vị ban hành
+const cap1 = (t) => (t ? t.charAt(0).toLocaleUpperCase('vi') + t.slice(1) : t)
+function prefillOf(d) {
+  const p = d.prefill
+  if (!p) return {}
+  const out = {}
+  if (p.summary) out.summary = cap1(p.summary.replace(/^v\/v\s*/i, '').replace(/^về việc\s*/i, ''))
+  if (p.doc_type) out.doc_type = p.doc_type
+  if (p.issued_date) out.issued_date = p.issued_date
+  if (p.issuer) out.issuer = p.issuer
+  return out
+}
+
 const normRole = (r) => ({ 'Chấm thi': 'cham', 'Ra đề': 'de', 'Phản biện đề': 'pb' }[r] || 'coi')
 const MODES = [['notify', 'Thông báo'], ['task', 'Kèm giao việc'], ['exam', 'Lịch coi thi']]
 
@@ -37,7 +50,7 @@ export default function DocDrafts({ drafts, setDrafts, onDone, forceMode }) {
             text = await ocrImage(d.file, (p) => setItems((s) => ({ ...s, [d.key]: { loading: true, progress: p } })))
           }
         } catch { text = '' }
-        setItems((s) => ({ ...s, [d.key]: base({ doc_type: 'Thông tin', hash, ...infoFields(text), ...(forceMode ? { mode: forceMode } : {}) }) }))
+        setItems((s) => ({ ...s, [d.key]: base({ doc_type: 'Thông tin', hash, ...infoFields(text), ...(forceMode ? { mode: forceMode } : {}), ...prefillOf(d) }) }))
         return
       }
       const f = d.file
@@ -66,7 +79,8 @@ export default function DocDrafts({ drafts, setDrafts, onDone, forceMode }) {
       const auto = dl ? { deadline_hint: dl.quote, due_date: dl.date, deadline: `${dl.date}T${dl.time || '17:00'}` } : {}
       setItems((s) => ({ ...s, [d.key]: base({ ...meta, ...auto, doc_type: meta.doc_type || (examLike ? 'Thông báo' : ''), hash, dup, slots,
         mode: forceMode || (examLike && slots.length ? 'exam' : 'notify'),
-        summary: slots.info?.title ? slots.info.title.charAt(0).toLocaleUpperCase('vi') + slots.info.title.slice(1).toLocaleLowerCase('vi').replace(/kỳ i\b/, 'kỳ I').replace(/kỳ ii\b/, 'kỳ II') : meta.summary }) }))
+        summary: slots.info?.title ? slots.info.title.charAt(0).toLocaleUpperCase('vi') + slots.info.title.slice(1).toLocaleLowerCase('vi').replace(/kỳ i\b/, 'kỳ I').replace(/kỳ ii\b/, 'kỳ II') : meta.summary,
+        ...prefillOf(d) }) }))
     })
   }, [drafts]) // eslint-disable-line
 

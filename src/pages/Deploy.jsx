@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import TaskForm from './TaskForm'
 import DropZone from '../components/DropZone'
@@ -21,6 +21,33 @@ export default function Deploy() {
   const [drafts, setDrafts] = useState({})
   const list = drafts[kind.k] || []
   const setList = (fn) => setDrafts((d) => ({ ...d, [kind.k]: typeof fn === 'function' ? fn(d[kind.k] || []) : fn }))
+
+  // Nhận văn bản từ tiện ích Chrome (đang đọc văn bản trên hệ thống quản lý văn bản → bấm "Giao việc")
+  useEffect(() => {
+    const seen = new Set()
+    const onMsg = (e) => {
+      if (e.source !== window || e.data?.source !== 'giaoviec-ext' || e.data?.type !== 'doc') return
+      if (seen.has(e.data.id)) { window.postMessage({ source: 'giaoviec-app', type: 'received', id: e.data.id }, '*'); return }
+      seen.add(e.data.id)
+      const { meta = {}, file, text } = e.data
+      const k = KINDS.find((x) => x.k === e.data.kind)?.k || 'kem-van-ban'
+      let f = null
+      if (file?.b64) {
+        const bin = atob(file.b64), u8 = new Uint8Array(bin.length)
+        for (let i = 0; i < bin.length; i++) u8[i] = bin.charCodeAt(i)
+        f = new File([u8], file.name || 'van-ban.pdf', { type: file.type || 'application/octet-stream' })
+      }
+      const d = f && !/^image\//.test(f.type)
+        ? { file: f, key: Math.random(), prefill: meta }
+        : { text: [meta.summary, meta.number && 'Số: ' + meta.number, meta.issuer, text].filter(Boolean).join('\n'), file: f || undefined, info: true, key: Math.random(), prefill: meta }
+      setDrafts((all) => ({ ...all, [k]: [...(all[k] || []), d] }))
+      setSp(k === 'viec' ? {} : { loai: k })
+      window.postMessage({ source: 'giaoviec-app', type: 'received', id: e.data.id }, '*')
+    }
+    window.addEventListener('message', onMsg)
+    window.postMessage({ source: 'giaoviec-app', type: 'ready' }, '*')
+    return () => window.removeEventListener('message', onMsg)
+  }, []) // eslint-disable-line
 
   return (
     <div className={`deploy ${kind.tone}`}>
