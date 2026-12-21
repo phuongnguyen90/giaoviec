@@ -17,7 +17,7 @@
     root.querySelectorAll('a[href], [onclick]').forEach((a) => {
       let u = a.getAttribute('href') || ''
       if (!u || u === '#' || /^javascript/i.test(u)) {
-        const m = (a.getAttribute('onclick') || u).match(/['"]([^'"]*(?:download|file|\.pdf|\.docx?)[^'"]*)['"]/i)
+        const m = (a.getAttribute('onclick') || u).match(/['"]((?:https?:\/\/|\/|\.\.?\/)?[^'"\s]*(?:download|file|tep|dinhkem|attach|view|xem|\.pdf|\.docx?)[^'"\s]*)['"]/i)
         u = m ? m[1] : ''
       }
       if (!u) return
@@ -27,12 +27,22 @@
     // ưu tiên link tải tệp, PDF trước
     return out.sort((a, b) => Number(/\.pdf|pdf/i.test(b)) - Number(/\.pdf|pdf/i.test(a)))
   }
-  async function grab(url) {
+  async function grab(url, depth = 0) {
     try {
       const r = await fetch(url, { credentials: 'include' })
       if (!r.ok) return null
       const type = (r.headers.get('content-type') || '').split(';')[0]
-      if (/text\/html/.test(type)) return null
+      if (/text\/html/.test(type)) {
+        // trang xem tệp: tìm tệp nhúng (iframe/embed/object) hoặc link tải bên trong
+        if (depth > 0) return null
+        const doc = new DOMParser().parseFromString(await r.text(), 'text/html')
+        const cand = [...doc.querySelectorAll('iframe[src], embed[src], object[data], a[href]')]
+          .map((e) => e.getAttribute('src') || e.getAttribute('data') || e.getAttribute('href'))
+          .filter((u) => u && /download|file|\.pdf|\.docx?|viewer|pdf/i.test(u))
+          .map((u) => { const q = u.match(/[?&]file=([^&]+)/); return new URL(q ? decodeURIComponent(q[1]) : u, url).href })
+        for (const u of cand.slice(0, 4)) { const f = await grab(u, 1); if (f) return f }
+        return null
+      }
       const blob = await r.blob()
       if (blob.size > 15 * 1024 * 1024 || blob.size < 200) return null
       let name = ''
@@ -172,6 +182,22 @@
     })
     document.body.appendChild(fab)
   }
+
+  // Chuột phải → "Giao việc từ đoạn đã chọn": lấy luôn tệp của dòng/trang đang xem
+  chrome.runtime.onMessage.addListener((msg, _s, reply) => {
+    if (msg?.type !== 'collect') return false
+    ;(async () => {
+      const sel = window.getSelection()
+      const node = sel && sel.rangeCount ? sel.getRangeAt(0).commonAncestorContainer : null
+      const row = node && (node.nodeType === 1 ? node : node.parentElement)?.closest('tr')
+      let links = row ? fileLinks(row) : []
+      if (!links.length) links = fileLinks(document.body).filter((u) => /download|file|tep|dinhkem|attach|\.pdf|\.docx?/i.test(u))
+      let file = null
+      for (const u of links.slice(0, 5)) { file = await grab(u); if (file) break }
+      reply({ file, links: links.length })
+    })()
+    return true
+  })
 
   const start = () => { try { scanTables() } catch (e) { console.warn('[Giao việc]', e) } try { floating() } catch (e) { console.warn('[Giao việc]', e) } }
   if (document.body) start(); else document.addEventListener('DOMContentLoaded', start)

@@ -17,9 +17,14 @@ async function openApp(payload) {
   chrome.tabs.create({ url: `${await appUrl()}/giao-viec?loai=${kind}&ext=${id}` })
 }
 
-chrome.contextMenus.onClicked.addListener((info, tab) => {
+chrome.contextMenus.onClicked.addListener(async (info, tab) => {
   if (info.menuItemId !== 'gv-sel' || !info.selectionText) return
-  openApp({ kind: 'kem-van-ban', meta: { summary: info.selectionText.trim().slice(0, 300) }, text: info.selectionText, from: tab?.url || '' })
+  let file = null
+  // trên trang văn bản: nhờ trang tải kèm tệp của văn bản đang chọn
+  if (tab?.id && /office\.quangngai\.gov\.vn/.test(info.pageUrl || tab.url || '')) {
+    try { file = (await chrome.tabs.sendMessage(tab.id, { type: 'collect' }, { frameId: info.frameId ?? 0 }))?.file || null } catch { file = null }
+  }
+  openApp({ kind: 'kem-van-ban', meta: { summary: info.selectionText.trim().slice(0, 300) }, text: file ? '' : info.selectionText, file, from: tab?.url || '' })
 })
 
 chrome.runtime.onMessage.addListener((msg, sender, reply) => {
