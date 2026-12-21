@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Giao việc – Khoa CNTT",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "description": "Đang đọc văn bản trên hệ thống quản lý văn bản → bấm Giao việc để đưa sang hệ thống Quản lý công việc nội bộ Khoa CNTT.",
   "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": { "default_popup": "popup.html", "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" } },
@@ -14,7 +14,7 @@
   ],
   "content_scripts": [
     {
-      "matches": ["https://office.quangngai.gov.vn/*"],
+      "matches": ["https://office.quangngai.gov.vn/*", "http://office.quangngai.gov.vn/*"],
       "js": ["ioffice.js"],
       "css": ["ioffice.css"],
       "run_at": "document_idle",

@@ -81,15 +81,41 @@
   }
 
   // ----- danh sách văn bản -----
+  // tiêu đề cột: <th> trong thead / dòng đầu, hoặc dòng đầu toàn <td>; bảng cuộn (DataTables) để tiêu đề ở bảng riêng
+  const headOf = (tb) => {
+    let cells = [...tb.querySelectorAll(':scope > thead > tr:last-child > th, :scope > thead > tr:last-child > td')]
+    if (!cells.length) { const r = tb.querySelector('tr'); cells = r ? [...r.children] : [] }
+    return cells.map((c) => norm(txt(c)))
+  }
+  const hasSummary = (h) => h.some((x) => COLS.summary.test(x))
+  function findHeader(tb) {
+    const own = headOf(tb)
+    if (hasSummary(own)) return own
+    // tìm bảng tiêu đề tách rời gần đó (cùng khối cuộn)
+    let el = tb
+    for (let i = 0; i < 6 && el; i++) {
+      el = el.parentElement
+      if (!el) break
+      for (const t of el.querySelectorAll('table')) {
+        if (t === tb) continue
+        const h = headOf(t)
+        if (hasSummary(h)) return h
+      }
+    }
+    return null
+  }
+
   function scanTables() {
     document.querySelectorAll('table').forEach((tb) => {
-      const head = [...tb.querySelectorAll('thead th, tr:first-child th')].map((th) => norm(txt(th)))
-      if (!head.some((h) => COLS.summary.test(h))) return
+      const head = findHeader(tb)
+      if (!head) return
       const idx = Object.fromEntries(Object.entries(COLS).map(([k, re]) => [k, head.findIndex((h) => re.test(h))]))
-      tb.querySelectorAll('tbody tr').forEach((tr) => {
+      const rows = [...tb.querySelectorAll(':scope > tbody > tr, :scope > tr')].filter((tr) => tr.querySelector('td'))
+      rows.forEach((tr) => {
         if (tr.dataset.gvx) return
-        const td = tr.children
-        if (!td[idx.summary]) return
+        const td = [...tr.children].filter((c) => c.tagName === 'TD')
+        if (td.length < head.length - 1 || !td[idx.summary] || !txt(td[idx.summary])) return
+        if (norm(txt(td[idx.summary])) === head[idx.summary]) return
         tr.dataset.gvx = '1'
         const btn = document.createElement('button')
         btn.type = 'button'; btn.className = 'gvx-btn'; btn.textContent = 'Giao việc ▸'
@@ -147,6 +173,8 @@
     document.body.appendChild(fab)
   }
 
-  scanTables(); floating()
-  new MutationObserver(() => { clearTimeout(window.__gvxT); window.__gvxT = setTimeout(scanTables, 300) }).observe(document.body, { childList: true, subtree: true })
+  const start = () => { try { scanTables() } catch (e) { console.warn('[Giao việc]', e) } try { floating() } catch (e) { console.warn('[Giao việc]', e) } }
+  if (document.body) start(); else document.addEventListener('DOMContentLoaded', start)
+  setInterval(() => { try { scanTables() } catch { /* bỏ qua */ } }, 2000)
+  new MutationObserver(() => { clearTimeout(window.__gvxT); window.__gvxT = setTimeout(() => { try { scanTables() } catch { /* bỏ qua */ } }, 300) }).observe(document.documentElement, { childList: true, subtree: true })
 })()
