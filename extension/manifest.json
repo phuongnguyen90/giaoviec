@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "Giao việc – Khoa CNTT",
-  "version": "1.0.3",
+  "version": "1.0.4",
   "description": "Đang đọc văn bản trên hệ thống quản lý văn bản → bấm Giao việc để đưa sang hệ thống Quản lý công việc nội bộ Khoa CNTT.",
   "icons": { "16": "icons/icon16.png", "48": "icons/icon48.png", "128": "icons/icon128.png" },
   "action": { "default_popup": "popup.html", "default_icon": { "16": "icons/icon16.png", "48": "icons/icon48.png" } },

@@ -26,28 +26,26 @@ export default function Layout() {
   const minuteBadge = minutes.filter((m) => (m.secretary_id === me.id && m.status !== 'final' && new Date(m.meeting_at) <= new Date())
     || (m.chair_id === me.id && m.status === 'draft')).length + (me.is_external ? 0 : newMeetings(minutes, me).length)
 
+  const lead = me.is_academic_affairs || me.is_dean || me.is_admin
+  // Gom theo việc người dùng cần làm: của tôi → điều hành/toàn khoa → văn bản & sự kiện → hệ thống
   const groups = [
-    { sec: 'Công việc', items: [
+    { sec: 'Của tôi', items: [
       { to: '/', label: 'Việc của tôi', icon: 'tasks', badge: (myPending.length + extToReview) || null, hot: myOverdue > 0 || extToReview > 0, end: true },
-      { to: '/bang-viec', label: 'Bảng việc toàn khoa', icon: 'board' },
-      manager && { to: '/giao-viec', label: 'Triển khai công việc', icon: 'plus' },
-      manager && { to: '/duyet-ket-qua', label: 'Duyệt kết quả', icon: 'check', badge: approveBadge || null, hot: approveBadge > 0 },
-    ] },
-    { sec: 'Văn bản & họp', items: [
-      { to: '/van-ban', label: 'Văn bản / Thông tin', icon: 'doc', badge: docUnread || null, hot: docUnread > 0 },
-      { to: '/bien-ban', label: 'Họp & Biên bản', icon: 'minutes', badge: minuteBadge || null, hot: minuteBadge > 0 },
-    ] },
-    { sec: 'Khoa học', items: [
-      { to: '/hoi-thao', label: 'Hội thảo khoa học', icon: 'conf', badge: confBadge || null, hot: confBadge > 0 },
-    ] },
-    { sec: 'Thi cử', items: [
       { to: '/cong-tac-thi', label: 'Công tác thi của tôi', icon: 'exam', badge: examSoon || null, hot: examSoon > 0 },
-      { to: '/coi-thi', label: (me.is_academic_affairs || me.is_dean || me.is_admin) ? 'Phân lịch coi thi' : 'Lịch coi thi toàn khoa', icon: 'board' },
-    ] },
-    { sec: 'Giảng dạy', items: [
       { to: '/nghi-day', label: 'Nghỉ dạy – Dạy bù', icon: 'leave', badge: leaveBadge || null, hot: leaveBadge > 0 },
     ] },
-    { sec: 'Quản lý', items: [
+    { sec: manager ? 'Điều hành' : 'Toàn khoa', items: [
+      manager && { to: '/giao-viec', label: 'Triển khai công việc', icon: 'plus' },
+      manager && { to: '/duyet-ket-qua', label: 'Duyệt kết quả', icon: 'check', badge: approveBadge || null, hot: approveBadge > 0 },
+      { to: '/bang-viec', label: 'Bảng việc toàn khoa', icon: 'board' },
+      { to: '/coi-thi', label: lead ? 'Phân lịch coi thi' : 'Lịch coi thi toàn khoa', icon: 'board' },
+    ] },
+    { sec: 'Văn bản và sự kiện', items: [
+      { to: '/van-ban', label: 'Văn bản / Thông tin', icon: 'doc', badge: docUnread || null, hot: docUnread > 0 },
+      { to: '/bien-ban', label: 'Họp & Biên bản', icon: 'minutes', badge: minuteBadge || null, hot: minuteBadge > 0 },
+      { to: '/hoi-thao', label: 'Hội thảo khoa học', icon: 'conf', badge: confBadge || null, hot: confBadge > 0 },
+    ] },
+    { sec: 'Hệ thống', items: [
       { to: '/thong-ke', label: 'Thống kê', icon: 'stats' },
       me.is_admin && { to: '/quan-tri', label: 'Người dùng', icon: 'users' },
       (me.is_admin || me.is_dean) && { to: '/nhat-ky', label: 'Nhật ký sửa / xoá', icon: 'history' },

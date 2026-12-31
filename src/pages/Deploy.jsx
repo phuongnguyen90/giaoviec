@@ -1,26 +1,22 @@
 import { useEffect, useState } from 'react'
-import { Link, useSearchParams } from 'react-router-dom'
+import { useSearchParams } from 'react-router-dom'
 import TaskForm from './TaskForm'
 import DropZone from '../components/DropZone'
 import DocDrafts from '../components/DocDrafts'
 
-// Triển khai công việc: 4 cách — mỗi cách một màu
+// Triển khai công việc: 3 cách — mỗi cách một màu
 const KINDS = [
   { k: 'viec', mode: null, icon: '✎', label: 'Giao việc', sub: 'Không kèm văn bản', tone: 'k-mint' },
   { k: 'kem-van-ban', mode: 'task', icon: '📎', label: 'Giao việc kèm văn bản', sub: 'Tải văn bản / ảnh → tạo việc', tone: 'k-blue',
     title: 'Thả văn bản cần giao việc vào đây', hint: 'Tự lấy nội dung làm tên việc, hạn chót, người liên quan' },
   { k: 'thong-bao', mode: 'notify', icon: '📢', label: 'Văn bản thông báo', sub: 'Gửi để biết / bắt buộc đọc', tone: 'k-amber',
     title: 'Thả văn bản / thông tin cần thông báo vào đây', hint: 'Tự lấy nội dung, hạn xử lý, người liên quan' },
-  { k: 'nhac-lich', mode: 'exam', icon: '🗓', label: 'Nhắc lịch', sub: 'Lịch coi thi… nhắc từng người', tone: 'k-violet',
-    title: 'Thả lịch (Excel, PDF, ảnh chụp) vào đây', hint: 'Tự tách từng buổi: ngày, giờ, phòng, cán bộ — mỗi người được nhắc đúng buổi của mình' },
 ]
 
 export default function Deploy() {
   const [sp, setSp] = useSearchParams()
   const kind = KINDS.find((x) => x.k === sp.get('loai')) || KINDS[0]
   const [drafts, setDrafts] = useState({})
-  const list = drafts[kind.k] || []
-  const setList = (fn) => setDrafts((d) => ({ ...d, [kind.k]: typeof fn === 'function' ? fn(d[kind.k] || []) : fn }))
 
   // Nhận văn bản từ tiện ích Chrome (đang đọc văn bản trên hệ thống quản lý văn bản → bấm "Giao việc")
   useEffect(() => {
@@ -67,15 +63,18 @@ export default function Deploy() {
           </button>
         ))}
       </div>
-      <div className="deploy-body">
-        {!kind.mode ? <TaskForm embedded /> : (
-          <>
-            {kind.mode === 'exam' && <div className="deploy-alt">Phân công coi thi (lịch môn riêng, phiếu điều động môn chung)? <Link to="/coi-thi">→ Dùng Phân lịch coi thi</Link> — tự chia đều và không để một người coi 2 nơi cùng buổi.</div>}
-            <DropZone key={kind.k} title={kind.title} hint={kind.hint} onFiles={(fs) => setList((d) => [...d, ...fs])} />
-            {list.length > 0 && <DocDrafts key={kind.k} forceMode={kind.mode} drafts={list} setDrafts={setList} onDone={() => {}} />}
-          </>
-        )}
-      </div>
+      {/* Mỗi cách giữ khung riêng và chỉ ẩn/hiện khi chuyển, không tháo dựng lại — tránh khung thả tệp hiện trùng */}
+      {KINDS.map((x) => (
+        <div key={x.k} className="deploy-body" hidden={x.k !== kind.k}>
+          {!x.mode ? <TaskForm embedded /> : (
+            <>
+              <DropZone active={x.k === kind.k} title={x.title} hint={x.hint} onFiles={(fs) => setDrafts((d) => ({ ...d, [x.k]: [...(d[x.k] || []), ...fs] }))} />
+              {(drafts[x.k] || []).length > 0 && <DocDrafts forceMode={x.mode} drafts={drafts[x.k]}
+                setDrafts={(fn) => setDrafts((d) => ({ ...d, [x.k]: typeof fn === 'function' ? fn(d[x.k] || []) : fn }))} onDone={() => {}} />}
+            </>
+          )}
+        </div>
+      ))}
     </div>
   )
 }

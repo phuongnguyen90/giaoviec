@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react'
 import { PASTE_KEYS, SHOT_KEYS } from '../lib/taskfiles'
 
-export default function DropZone({ onFiles, title, hint }) {
+export default function DropZone({ onFiles, title, hint, active = true }) {
   // Dán ảnh chụp màn hình hoặc chữ (tin nhắn) ở bất kỳ đâu trên trang (trừ khi đang gõ trong ô nhập)
   useEffect(() => {
+    if (!active) return undefined // khung đang ẩn: không nhận dán
     const onPaste = (e) => {
       const el = document.activeElement
       if (el && (el.tagName === 'INPUT' || el.tagName === 'TEXTAREA' || el.isContentEditable)) return
@@ -14,7 +15,7 @@ export default function DropZone({ onFiles, title, hint }) {
     }
     window.addEventListener('paste', onPaste)
     return () => window.removeEventListener('paste', onPaste)
-  }, [onFiles])
+  }, [onFiles, active])
   const ref = useRef()
   const [over, setOver] = useState(false)
   const take = (list) => {

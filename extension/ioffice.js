@@ -77,8 +77,7 @@
     menu.className = 'gvx-menu'
     menu.innerHTML = `
       <button data-k="kem-van-ban"><b>📎 Giao việc kèm văn bản</b><span>Tạo việc, tự lấy hạn và người liên quan</span></button>
-      <button data-k="thong-bao"><b>📢 Văn bản thông báo</b><span>Gửi để biết / bắt buộc đọc</span></button>
-      <button data-k="nhac-lich"><b>🗓 Nhắc lịch coi thi</b><span>Lịch thi, phiếu điều động</span></button>`
+      <button data-k="thong-bao"><b>📢 Văn bản thông báo</b><span>Gửi để biết / bắt buộc đọc</span></button>`
     document.body.appendChild(menu)
     const r = anchor.getBoundingClientRect()
     menu.style.top = `${window.scrollY + r.bottom + 4}px`
