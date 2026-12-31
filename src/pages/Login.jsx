@@ -48,11 +48,21 @@ export default function Login() {
 
   return (
     <div className="auth-page">
+      <aside className="auth-art" aria-hidden="true">
+        <div className="auth-art-in">
+          <img src="/favicon.svg" alt="" width="44" height="44" />
+          <h2>Quản lý công việc nội bộ<br />Khoa Công nghệ thông tin</h2>
+          <p>Trường Đại học Phạm Văn Đồng</p>
+          {document.documentElement.dataset.gd === 'tet' && <p className="auth-chuc">Xuân {document.documentElement.dataset.nam}</p>}
+        </div>
+        <img className="auth-den" src="/tet/tet-den.svg" alt="" />
+        <img className="auth-mai" src="/tet/tet-mai.svg" alt="" />
+      </aside>
       <form className="auth-card" onSubmit={submit}>
         <div className="auth-brand">
           <img src="/favicon.svg" alt="" width="40" height="40" />
           <div>
-            <h1>Quản lý công việc nội bộ Khoa CNTT</h1>
+            <h1>Quản lý công việc nội bộ <span className="nobr">Khoa CNTT</span></h1>
             <p className="muted">Trường Đại học Phạm Văn Đồng</p>
           </div>
         </div>

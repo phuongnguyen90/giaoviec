@@ -16,10 +16,10 @@ function TaskGroup({ group, mode, onOpen }) {
   const [n, setN] = useState(group.collapsed ? 0 : PAGE)
   const shown = group.items.slice(0, n)
   return (
-    <div className="tlist">
+    <div className={`tlist tl-${group.key}`}>
       <div className={`tgroup-h g-${group.key}`}>
         <span>{group.label}</span>
-        <span className="count" style={{ background: 'rgba(255,255,255,.6)', color: 'inherit' }}>{group.items.length}</span>
+        <span className="count">{group.items.length}</span>
         <span className="spacer" />
         {group.collapsed && (
           <button className="link small" style={{ color: 'inherit' }} onClick={() => setN(n ? 0 : PAGE)}>{n ? 'Thu gọn' : 'Hiện'}</button>

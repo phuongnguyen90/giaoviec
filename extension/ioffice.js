@@ -59,12 +59,14 @@
   }
 
   async function send(kind, meta, links, btn) {
+    if (btn?.dataset.busy) return // đang gửi: bỏ qua lần bấm lặp
+    if (btn) btn.dataset.busy = '1'
     const old = btn?.textContent
     if (btn) { btn.disabled = true; btn.textContent = 'Đang lấy văn bản…' }
     let file = null
     for (const u of links.slice(0, 4)) { file = await grab(u); if (file) break }
     await chrome.runtime.sendMessage({ type: 'send', payload: { kind, meta, file, from: location.href } })
-    if (btn) { btn.textContent = file ? '✓ Đã gửi kèm tệp' : '✓ Đã gửi (không lấy được tệp)'; setTimeout(() => { btn.disabled = false; btn.textContent = old }, 2500) }
+    if (btn) { btn.textContent = file ? '✓ Đã gửi kèm tệp' : '✓ Đã gửi (không lấy được tệp)'; setTimeout(() => { btn.disabled = false; btn.textContent = old; delete btn.dataset.busy }, 2500) }
   }
 
   // ----- menu chọn cách triển khai -----
@@ -81,13 +83,17 @@
     const r = anchor.getBoundingClientRect()
     menu.style.top = `${window.scrollY + r.bottom + 4}px`
     menu.style.left = `${Math.max(8, Math.min(window.scrollX + r.left, window.scrollX + innerWidth - 300))}px`
-    menu.addEventListener('click', (e) => {
+    const mine = menu
+    const off = (e) => { if (mine.contains(e.target) || e.target === anchor) return; close() }
+    const close = () => { mine.remove(); if (menu === mine) menu = null; document.removeEventListener('click', off, true) }
+    mine.addEventListener('click', (e) => {
+      e.stopPropagation()
       const b = e.target.closest('button[data-k]'); if (!b) return
       const { meta, links } = getData()
-      menu.remove(); menu = null
+      close()
       send(b.dataset.k, meta, links, anchor)
-    })
-    setTimeout(() => document.addEventListener('click', function off(e) { if (menu && !menu.contains(e.target) && e.target !== anchor) { menu.remove(); menu = null; document.removeEventListener('click', off) } }), 0)
+    }, { once: false })
+    setTimeout(() => document.addEventListener('click', off, true), 0)
   }
 
   // ----- danh sách văn bản -----
@@ -117,12 +123,13 @@
 
   function scanTables() {
     document.querySelectorAll('table').forEach((tb) => {
+      if (tb.querySelector('table')) return // bảng bọc ngoài (bố cục): chỉ gắn nút vào bảng trong cùng
       const head = findHeader(tb)
       if (!head) return
       const idx = Object.fromEntries(Object.entries(COLS).map(([k, re]) => [k, head.findIndex((h) => re.test(h))]))
       const rows = [...tb.querySelectorAll(':scope > tbody > tr, :scope > tr')].filter((tr) => tr.querySelector('td'))
       rows.forEach((tr) => {
-        if (tr.dataset.gvx) return
+        if (tr.dataset.gvx || tr.querySelector('.gvx-btn')) return
         const td = [...tr.children].filter((c) => c.tagName === 'TD')
         if (td.length < head.length - 1 || !td[idx.summary] || !txt(td[idx.summary])) return
         if (norm(txt(td[idx.summary])) === head[idx.summary]) return

@@ -4,13 +4,31 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <link rel="icon" href="/favicon.svg" />
-    <meta name="theme-color" content="#1b5e4f" />
+    <meta name="theme-color" content="#8c1830" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&display=swap" rel="stylesheet" />
+    <link href="https://fonts.googleapis.com/css2?family=Be+Vietnam+Pro:wght@400;500;600;700&family=Lexend:wght@500;600;700&family=Phudu:wght@600;700&family=Dancing+Script:wght@600;700&display=swap" rel="stylesheet" />
     <title>Quản lý công việc nội bộ Khoa CNTT</title>
     <meta name="apple-mobile-web-app-title" content="Công việc Khoa CNTT" />
     <meta name="application-name" content="Công việc Khoa CNTT" />
+    <script>
+      /* Giao diện Tết: tự bật từ 45 ngày trước mùng 1 đến hết mùng 10 (giờ Việt Nam) */
+      (function () {
+        var T = { 2027: '02-06', 2028: '01-26', 2029: '02-13', 2030: '02-02', 2031: '01-23', 2032: '02-11', 2033: '01-31', 2034: '02-19', 2035: '02-08' }
+        var n = new Date(), d0 = new Date(n.getFullYear(), n.getMonth(), n.getDate())
+        for (var y in T) {
+          var md = T[y].split('-'), t = new Date(+y, md[0] - 1, +md[1]), left = Math.round((t - d0) / 864e5)
+          if (left >= -9) {
+            if (left <= 45) {
+              document.documentElement.dataset.gd = 'tet'
+              document.documentElement.dataset.nam = ['Canh','Tân','Nhâm','Quý','Giáp','Ất','Bính','Đinh','Mậu','Kỷ'][y % 10] + ' ' + ['Thân','Dậu','Tuất','Hợi','Tý','Sửu','Dần','Mão','Thìn','Tỵ','Ngọ','Mùi'][y % 12] + ' ' + y
+              document.querySelector('meta[name=theme-color]').content = "#8c1830"
+            }
+            break
+          }
+        }
+      })()
+    </script>
   </head>
   <body>
     <div id="root"></div>

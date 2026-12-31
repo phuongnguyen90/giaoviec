@@ -24,11 +24,15 @@ export default function Deploy() {
 
   // Nhận văn bản từ tiện ích Chrome (đang đọc văn bản trên hệ thống quản lý văn bản → bấm "Giao việc")
   useEffect(() => {
-    const seen = new Set()
+    // Nhớ các văn bản đã nhận trong cả phiên (kể cả khi trang dựng lại) để không tạo trùng bản nháp
+    let seen = []
+    try { seen = JSON.parse(sessionStorage.getItem('gv-ext-seen') || '[]') } catch { seen = [] }
+    const ack = (id) => window.postMessage({ source: 'giaoviec-app', type: 'received', id }, '*')
     const onMsg = (e) => {
       if (e.source !== window || e.data?.source !== 'giaoviec-ext' || e.data?.type !== 'doc') return
-      if (seen.has(e.data.id)) { window.postMessage({ source: 'giaoviec-app', type: 'received', id: e.data.id }, '*'); return }
-      seen.add(e.data.id)
+      if (seen.includes(e.data.id)) { ack(e.data.id); return }
+      seen = [...seen, e.data.id].slice(-50)
+      try { sessionStorage.setItem('gv-ext-seen', JSON.stringify(seen)) } catch { /* bỏ qua */ }
       const { meta = {}, file, text } = e.data
       const k = KINDS.find((x) => x.k === e.data.kind)?.k || 'kem-van-ban'
       let f = null
@@ -40,9 +44,11 @@ export default function Deploy() {
       const d = f && !/^image\//.test(f.type)
         ? { file: f, key: Math.random(), prefill: meta }
         : { text: [meta.summary, meta.number && 'Số: ' + meta.number, meta.issuer, text].filter(Boolean).join('\n'), file: f || undefined, info: true, key: Math.random(), prefill: meta }
-      setDrafts((all) => ({ ...all, [k]: [...(all[k] || []), d] }))
+      // cùng một văn bản gửi sang nhiều lần (bấm lặp) → chỉ giữ một bản nháp
+      const sig = (x) => [x.prefill?.number, x.prefill?.summary, x.file?.name, x.file?.size, x.text].join('|')
+      setDrafts((all) => (all[k] || []).some((x) => sig(x) === sig(d)) ? all : { ...all, [k]: [...(all[k] || []), d] })
       setSp(k === 'viec' ? {} : { loai: k })
-      window.postMessage({ source: 'giaoviec-app', type: 'received', id: e.data.id }, '*')
+      ack(e.data.id)
     }
     window.addEventListener('message', onMsg)
     window.postMessage({ source: 'giaoviec-app', type: 'ready' }, '*')

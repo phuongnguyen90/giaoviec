@@ -70,6 +70,12 @@ export default function Layout() {
             <div className="brand-sub">Trường Đại học Phạm Văn Đồng</div>
           </div>
         </div>
+        {document.documentElement.dataset.gd === 'tet' && (
+          <div className="tet-chuc" aria-hidden="true">
+            <span>Chúc mừng năm mới<b>Xuân {document.documentElement.dataset.nam}</b></span>
+          </div>
+        )}
+        {document.documentElement.dataset.gd === 'tet' && <img className="tet-den" src="/tet/tet-den.svg" alt="" aria-hidden="true" />}
         <div className="topbar-right">
           {loading && <span className="spinner" aria-label="Đang tải" />}
           {myOverdue > 0 && <NavLink to="/" className="badge st-overdue" style={{ textDecoration: 'none' }}>{myOverdue}<span className="tb-long"> việc</span> quá hạn</NavLink>}
@@ -103,10 +109,14 @@ export default function Layout() {
           })}
         </nav>
         <button className="btn btn-ghost signout" onClick={signOut}><Icon name="logout" size={16} /> Đăng xuất</button>
+        
       </aside>
       <main className="content">
         <Outlet />
       </main>
+      {document.documentElement.dataset.gd === 'tet' && (
+        <div className="roi" aria-hidden="true">{[8, 23, 38, 52, 66, 80, 93].map((l, i) => <i key={l} style={{ left: l + '%', animationDuration: 11 + (i * 7) % 6 + 's', animationDelay: -i * 1.7 + 's' }} />)}</div>
+      )}
       {toast && <div className={`toast toast-${toast.type}`}>{toast.msg}</div>}
     </div>
   )

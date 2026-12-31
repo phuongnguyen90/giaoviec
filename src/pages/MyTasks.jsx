@@ -67,15 +67,15 @@ export default function MyTasks() {
       </div>
 
       {(overdue > 0 || soon > 0 || extToReview > 0 || toApprove > 0 || (tab === 'mine' && returnedMine.length > 0)) && (
-        <div className="alerts">
+        <div className="attn-row">
+          {overdue > 0 && <div className="attn-i attn-red"><Icon name="alert" size={18} /><b>{overdue}</b><span>việc quá hạn</span></div>}
+          {soon > 0 && <div className="attn-i attn-amber"><Icon name="clock" size={18} /><b>{soon}</b><span>đến hạn trong 3 ngày</span></div>}
+          {toApprove > 0 && <button className="attn-i attn-ink" onClick={() => nav('/duyet-ket-qua')}><Icon name="inbox" size={18} /><b>{toApprove}</b><span>kết quả chờ duyệt</span></button>}
+          {extToReview > 0 && <button className="attn-i attn-ink" onClick={() => setTab('created')}><Icon name="extend" size={18} /><b>{extToReview}</b><span>yêu cầu gia hạn chờ duyệt</span></button>}
           {tab === 'mine' && returnedMine.map(({ t }) => {
             const a = t.task_assignees.find((x) => x.user_id === me.id)
-            return <button key={t.id} className="alert alert-warn" onClick={() => setOpenId(t.id)}>↻ Cần làm lại: <b>{t.title}</b>{a?.review_note && <> — “{a.review_note}”</>}</button>
+            return <button key={t.id} className="attn-i attn-red attn-wide" onClick={() => setOpenId(t.id)}><Icon name="refresh" size={18} /><span>Cần làm lại: <b className="inl">{t.title}</b>{a?.review_note && <> — “{a.review_note}”</>}</span></button>
           })}
-          {toApprove > 0 && <button className="alert alert-warn" onClick={() => nav('/duyet-ket-qua')}>🔍 <b>{toApprove}</b> kết quả chờ bạn duyệt</button>}
-          {extToReview > 0 && <button className="alert alert-warn" style={{ cursor: 'pointer' }} onClick={() => setTab('created')}>⏱ <b>{extToReview}</b> yêu cầu gia hạn chờ bạn duyệt — mở việc để duyệt</button>}
-          {overdue > 0 && <div className="alert alert-err pulse">⚠ {tab === 'mine' ? 'Bạn có' : 'Có'} <b>{overdue}</b> việc quá hạn chưa hoàn thành</div>}
-          {soon > 0 && <div className="alert alert-warn">⏳ <b>{soon}</b> việc sắp đến hạn trong 3 ngày tới</div>}
         </div>
       )}
 
@@ -94,7 +94,7 @@ export default function MyTasks() {
       </div>
 
       {examSoon > 0 && tab === 'mine' && (
-        <button className="exam-link" onClick={() => nav('/cong-tac-thi')}><Icon name="exam" size={15} /> Bạn có <b>{examSoon}</b> lịch coi thi / hạn nộp đề trong 7 ngày tới <span>Xem Công tác thi →</span></button>
+        <button className="exam-link" onClick={() => nav('/cong-tac-thi')}><Icon name="exam" size={15} /> <b>{examSoon}</b> lịch coi thi / hạn nộp đề trong 7 ngày tới <span>Mở Công tác thi</span></button>
       )}
       {base.length === 0
         ? <Empty>{tab === 'mine' ? 'Chưa có việc nào được giao cho bạn.' : 'Bạn chưa giao việc nào.'}</Empty>
