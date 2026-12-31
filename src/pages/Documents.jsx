@@ -20,18 +20,18 @@ export default function Documents() {
   const { me, byId, setDocUnread } = useApp()
   const manager = canAssign(me)
   const [tab, setTab] = useState('list')
-  const [rows, setRows] = useState([])
-  const [count, setCount] = useState(0)
-  const [page, setPage] = useState(0)
-  const [reads, setReads] = useState({})
-  const [loading, setLoading] = useState(false)
   const [f, setF] = useState({ q: '', year: '', type: '', unread: false, mine: false })
   const [open, setOpen] = useState(null)
+  const [openReads, setOpenReads] = useState([])
+  const [tick, setTick] = useState(0)
+  const [total, setTotal] = useState({ must: 0, info: 0 })
   const nav = useNavigate()
 
-  const build = useCallback(async (withRange = true) => {
+  // Truy vấn chung cho cả hai cột; must = true: văn bản phải đọc (yêu cầu xác nhận), false: văn bản thông báo
+  const build = useCallback(async (must, from = 0, to = 4999) => {
     let q = supabase.from('documents').select('*', { count: 'exact' })
       .order('created_at', { ascending: false })
+    if (must !== undefined) q = q.eq('require_ack', must)
     if (f.year) q = q.gte('issued_date', `${f.year}-01-01`).lte('issued_date', `${f.year}-12-31`)
     if (f.type) q = q.eq('doc_type', f.type)
     if (f.mine) q = q.contains('recipients', [me.id])
@@ -41,32 +41,22 @@ export default function Documents() {
       const { data } = await supabase.rpc('doc_unread_ids')
       q = q.in('id', (data || []).length ? data : ['00000000-0000-0000-0000-000000000000'])
     }
-    return withRange ? q.range(page * PAGE, page * PAGE + PAGE - 1) : q.limit(5000)
-  }, [f, page, me.id])
+    return q.range(from, to)
+  }, [f, me.id])
 
-  const load = useCallback(async () => {
-    setLoading(true)
-    const { data, count: c } = await (await build())
-    setRows(data || []); setCount(c || 0)
-    const ids = (data || []).map((d) => d.id)
-    if (ids.length) {
-      const r = await supabase.from('document_reads').select('*').in('document_id', ids)
-      const m = {}
-      ;(r.data || []).forEach((x) => { (m[x.document_id] ||= []).push(x) })
-      setReads(m)
-    }
-    setLoading(false)
+  const refresh = useCallback(() => {
+    setTick((n) => n + 1)
     supabase.rpc('doc_unread_count').then(({ data: n }) => setDocUnread(n || 0))
-  }, [build, setDocUnread])
-
-  useEffect(() => { load() }, [load])
-  useEffect(() => { setPage(0) }, [f])
+  }, [setDocUnread])
+  useEffect(() => { supabase.rpc('doc_unread_count').then(({ data: n }) => setDocUnread(n || 0)) }, [setDocUnread])
+  const count = total.must + total.info
+  const openDoc = (d, rr) => { setOpen(d); setOpenReads(rr) }
 
   const set = (k) => (e) => setF({ ...f, [k]: e.target.type === 'checkbox' ? e.target.checked : e.target.value })
   const years = Array.from({ length: 6 }, (_, i) => new Date().getFullYear() - i)
 
   const exportAll = async () => {
-    const { data } = await (await build(false))
+    const { data } = await (await build())
     const out = [['STT', 'Loại', 'Số hiệu', 'Ngày ban hành', 'Cơ quan ban hành', 'Trích yếu', 'Người nhận', 'Yêu cầu xác nhận', 'Hạn xử lý', 'Tệp', 'Liên kết', 'Người đăng', 'Ngày đăng']]
     ;(data || []).forEach((d, i) => out.push([i + 1, d.doc_type, d.number, dmy(d.issued_date), d.issuer, d.summary, d.recipients.length,
       d.require_ack ? 'Có' : 'Không', dmy(d.due_date), d.file_name, d.external_url, displayName(byId[d.created_by]), fmtDateTime(d.created_at)]))
@@ -105,48 +95,86 @@ export default function Documents() {
             {manager && <label className="check"><input type="checkbox" checked={f.mine} onChange={set('mine')} /> Gửi tôi</label>}
           </div>
 
-          {rows.length === 0 ? <Empty>{loading ? 'Đang tải…' : 'Chưa có văn bản.'}</Empty> : (
-            <div className="tlist">
-              {rows.map((d) => {
-                const rr = reads[d.id] || []
-                const mineRead = rr.find((x) => x.user_id === me.id)
-                const unread = d.recipients.includes(me.id) && !mineRead
-                const isOwner = d.created_by === me.id || me.is_admin
-                return (
-                  <div key={d.id} className={`trow ${unread ? 'doc-unread' : 'doc-read'}`} onClick={() => setOpen(d)} role="button" tabIndex={0}>
-                    <div className="trow-bar" />
-                    <div className="trow-main">
-                      <div className="trow-title" title={d.summary}>{unread && <span className="unread-pill">Chưa đọc</span>}{d.summary}</div>
-                      <div className="trow-meta">
-                        {d.audience?.includes('exam') && <span className="tag tag-exam"><span className="imp-dot" />Lịch thi</span>}
-                        {d.require_ack && (mineRead?.acknowledged_at
-                          ? <span className="tag tag-acked">✓ Đã xác nhận đọc</span>
-                          : <span className="tag tag-must">Bắt buộc đọc</span>)}
-                        {d.number && <span>Số {d.number}</span>}
-                        <span className="tm-hide">{d.issuer}</span>
-                        {d.archived_at && <span className="tag">Đã lưu trữ</span>}
-                      </div>
-                    </div>
-                    <div className="trow-due"><span>{dmy(d.issued_date) || fmtDate(d.created_at)}</span>
-                      {d.due_date && <span className="due-rel amber">Hạn {dmy(d.due_date)}</span>}</div>
-                    <div className="trow-prog small muted">{isOwner || manager ? `Đã đọc ${rr.length}/${d.recipients.length}` : mineRead?.acknowledged_at ? '✓ Đã xác nhận' : mineRead ? 'Đã đọc' : ''}</div>
-                    <div className="trow-act doc-ic">{(d.file_path || d.external_url) && <Icon name="eye" size={16} />}</div>
-                  </div>
-                )
-              })}
-              {count > PAGE && (
-                <div className="load-more" style={{ gap: 8 }}>
-                  <button className="btn btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>← Trước</button>
-                  <span className="small muted" style={{ alignSelf: 'center' }}>Trang {page + 1}/{Math.ceil(count / PAGE)}</span>
-                  <button className="btn btn-sm" disabled={(page + 1) * PAGE >= count} onClick={() => setPage(page + 1)}>Sau →</button>
-                </div>
-              )}
-            </div>
-          )}
+          <div className="split2 doc-split">
+            <DocColumn must build={build} tick={tick} me={me} manager={manager} onOpen={openDoc}
+              onCount={(n) => setTotal((t) => (t.must === n ? t : { ...t, must: n }))} />
+            <DocColumn must={false} build={build} tick={tick} me={me} manager={manager} onOpen={openDoc}
+              onCount={(n) => setTotal((t) => (t.info === n ? t : { ...t, info: n }))} />
+          </div>
         </>
       )}
-      {open && <DocDetail doc={open} reads={reads[open.id] || []} onClose={() => setOpen(null)} onChanged={load} />}
+      {open && <DocDetail doc={open} reads={openReads} onClose={() => setOpen(null)} onChanged={refresh} />}
     </div>
+  )
+}
+
+// Một cột văn bản: tự tải, tự phân trang
+function DocColumn({ must, build, tick, me, manager, onOpen, onCount }) {
+  const [rows, setRows] = useState([])
+  const [count, setCount] = useState(0)
+  const [page, setPage] = useState(0)
+  const [reads, setReads] = useState({})
+  const [loading, setLoading] = useState(false)
+  useEffect(() => { setPage(0) }, [build])
+  useEffect(() => {
+    let live = true
+    ;(async () => {
+      setLoading(true)
+      const { data, count: c } = await (await build(must, page * PAGE, page * PAGE + PAGE - 1))
+      if (!live) return
+      setRows(data || []); setCount(c || 0); onCount(c || 0)
+      const ids = (data || []).map((d) => d.id)
+      const m = {}
+      if (ids.length) {
+        const r = await supabase.from('document_reads').select('*').in('document_id', ids)
+        ;(r.data || []).forEach((x) => { (m[x.document_id] ||= []).push(x) })
+      }
+      if (live) { setReads(m); setLoading(false) }
+    })()
+    return () => { live = false }
+  }, [build, must, page, tick]) // eslint-disable-line react-hooks/exhaustive-deps
+
+  const unreadN = rows.filter((d) => d.recipients.includes(me.id) && !(reads[d.id] || []).some((x) => x.user_id === me.id)).length
+  return (
+    <section className={`pane ${must ? 'pane-tre' : 'pane-moi'}`}>
+      <header>
+        <b>{must ? 'Văn bản phải đọc' : 'Văn bản thông báo'}</b><span className="count">{count}</span>
+        <small>{unreadN ? `${unreadN} chưa đọc` : must ? 'cần xác nhận đã đọc' : 'để biết'}</small>
+      </header>
+      <div className="pane-list">
+        {rows.length === 0 && <p className="pane-empty">{loading ? 'Đang tải…' : 'Chưa có văn bản.'}</p>}
+        {rows.map((d) => {
+          const rr = reads[d.id] || []
+          const mineRead = rr.find((x) => x.user_id === me.id)
+          const unread = d.recipients.includes(me.id) && !mineRead
+          const isOwner = d.created_by === me.id || me.is_admin
+          return (
+            <button key={d.id} className={`prow ${unread ? 'prow-unread' : ''}`} onClick={() => onOpen(d, rr)}>
+              <span className="prow-main">
+                <span className="prow-t">{unread && <i className="tag-new">Chưa đọc</i>}{d.summary}</span>
+                <span className="prow-m">
+                  {d.audience?.includes('exam') && <span className="tag tag-exam">Lịch thi</span>}
+                  {must && mineRead?.acknowledged_at && <span className="tag tag-acked">✓ Đã xác nhận</span>}
+                  {[d.number && `Số ${d.number}`, d.issuer, d.archived_at && 'Đã lưu trữ'].filter(Boolean).join('. ')}
+                </span>
+              </span>
+              <span className="prow-r">
+                <b>{dmy(d.issued_date) || fmtDate(d.created_at)}</b>
+                {d.due_date && <span className="due-amber">Hạn {dmy(d.due_date)}</span>}
+                <span>{isOwner || manager ? `Đã đọc ${rr.length}/${d.recipients.length}` : mineRead ? 'Đã đọc' : ''}</span>
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      {count > PAGE && (
+        <div className="load-more" style={{ gap: 8 }}>
+          <button className="btn btn-sm" disabled={page === 0} onClick={() => setPage(page - 1)}>← Trước</button>
+          <span className="small muted" style={{ alignSelf: 'center' }}>Trang {page + 1}/{Math.ceil(count / PAGE)}</span>
+          <button className="btn btn-sm" disabled={(page + 1) * PAGE >= count} onClick={() => setPage(page + 1)}>Sau →</button>
+        </div>
+      )}
+    </section>
   )
 }
 

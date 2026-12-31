@@ -1542,3 +1542,8 @@ nav > div + div { margin-top: 4px; }
 .tag-back { background: #c2410c; }
 .board-all { font: 700 17px var(--disp); color: var(--primary-700); text-transform: uppercase; letter-spacing: .03em; margin: 0 0 10px; }
 @media (max-width: 600px) { .prow { flex-direction: column; gap: 4px; } .prow-r { align-items: flex-start; text-align: left; flex-direction: row; gap: 10px; } }
+.doc-split .pane-list { max-height: 640px; }
+.prow-unread { background: color-mix(in srgb, var(--p) 5%, var(--surface)); }
+.prow-unread .prow-t { font-weight: 700; }
+.prow-m .tag { margin-right: 6px; }
+.due-amber { color: #c27a0e; font-weight: 600; }
